@@ -1,0 +1,630 @@
+/* ==========================================================================
+   Hardware Engineering — figure plates (SVG, theme-aware through CSS vars).
+   <div class="fig" data-fig="NAME"></div> is drawn by F[NAME](el).
+   <div class="wave" data-wave='{"signal":[...]}'></div> is a timing diagram.
+   Figures with clickable parts write their explanation into a .fig-note.
+   ========================================================================== */
+(function () {
+  'use strict';
+  var HW = window.HW || { base: '' };
+  var F = {};
+  var uid = 0;
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function svg(w, h, inner, label) { return '<svg class="fg" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" role="img" aria-label="' + esc(label || '') + '">' + inner + '</svg>'; }
+  function t(x, y, s, c) { return '<text x="' + x + '" y="' + y + '"' + (c ? ' class="' + c + '"' : '') + '>' + esc(s) + '</text>'; }
+  function r(x, y, w, h, c, rx) { return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + (rx == null ? 4 : rx) + '" class="' + (c || 'bx') + '"/>'; }
+  function p(d, c) { return '<path d="' + d + '" class="' + (c || 'ln') + '"/>'; }
+  function arrow(x1, y1, x2, y2, c) {
+    var a = Math.atan2(y2 - y1, x2 - x1), s = 6;
+    var h = 'M' + x2 + ' ' + y2 + ' L' + (x2 - s * Math.cos(a - .45)) + ' ' + (y2 - s * Math.sin(a - .45)) + ' L' + (x2 - s * Math.cos(a + .45)) + ' ' + (y2 - s * Math.sin(a + .45)) + 'Z';
+    return '<path d="M' + x1 + ' ' + y1 + ' L' + x2 + ' ' + y2 + '" class="' + (c || 'ln') + '"/><path d="' + h + '" class="' + ((c || 'ln').indexOf('ac') !== -1 ? 'acf' : 'ahd') + '" style="fill:' + ((c || '').indexOf('ac') !== -1 ? 'var(--acc)' : 'var(--ink-3)') + '"/>';
+  }
+  function box(x, y, w, h, title, sub, k, key) {
+    return '<g class="hot" data-k="' + (key || '') + '">' + r(x, y, w, h, k || 'bx', 6) + t(x + w / 2, y + h / 2 - (sub ? 3 : -4), title, 'h mid') + (sub ? t(x + w / 2, y + h / 2 + 12, sub, 'sm mid') : '') + '</g>';
+  }
+  function note(el, html) { var n = el.querySelector('.fig-note'); if (!n) { n = document.createElement('div'); n.className = 'fig-note'; el.appendChild(n); } n.innerHTML = html; }
+  function hot(el, notes, intro) {
+    note(el, intro || 'Click a block to see what it is.');
+    el.querySelectorAll('.hot').forEach(function (g) {
+      g.setAttribute('tabindex', '0');
+      var go = function () { el.querySelectorAll('.hot.on').forEach(function (x) { x.classList.remove('on'); }); g.classList.add('on'); var k = g.getAttribute('data-k'); if (notes[k]) note(el, notes[k]); };
+      g.addEventListener('click', go); g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+    });
+  }
+  function link(ch, txt) { return ' <a href="' + HW.base + '/' + ch + '.html">' + (txt || 'Read the chapter →') + '</a>'; }
+
+  // ============================================================== HOME: the die
+  var DIE = {
+    ap: ['Application processor (AP)', 'The CPU cluster that runs Linux or an RTOS, the driver and the runtime. On an ML SoC it is the boss that tells the NPU what to do.', 'It plays the role of the Python process that launches kernels; it is not where the MACs happen.', '16_soc_sip_cowos'],
+    mac: ['MAC array', 'Thousands of multiply-accumulate units in a grid. This is where your matmuls and convolutions physically happen — and the block whose area scales with bits².', 'Every Linear and Conv2d in your model ends up as a schedule of work on this grid.', '09_accelerator_anatomy'],
+    sram: ['On-chip SRAM', 'Megabytes of fast static RAM in “macros” that a memory compiler generates. Usually the largest single consumer of die area on an ML chip.', 'Your activations and weights live here between DRAM and the MACs — the chip’s equivalent of GPU shared memory and L2.', '08_memory_on_the_die'],
+    lb: ['Line buffer', 'A small SRAM that keeps the last K−1 image rows so a K×K convolution can stream pixels once instead of re-reading them.', 'A sliding-window cache — like a KV cache, but for image rows.', '09_accelerator_anatomy'],
+    ppu: ['Post-processing unit', 'Takes 32-bit accumulators and applies bias, requantization (multiply + shift + round), activation and pooling before writing 8-bit results back.', 'This is where the scale and zero-point from your quantizer become integer arithmetic — and where bit-exactness is usually won or lost.', '11_fixed_point'],
+    noc: ['Network-on-chip (NoC)', 'The on-die roads: packet-switched interconnect that moves data between the AP, NPU, memory controller and IO.', 'The NCCL of a single die — bandwidth and contention matter here too.', '16_soc_sip_cowos'],
+    ddr: ['DDR / LPDDR PHY + controller', 'The analog and digital IP that talks to off-chip DRAM. Sits on the die edge because it needs pins.', 'Where “memory-bound” becomes physical: every byte your model reads from DRAM crosses this block.', '08_memory_on_the_die'],
+    otp: ['OTP (one-time programmable) memory', 'A few kilobits of antifuse or eFuse memory, written once at test: trim values, chip ID, secure-boot keys, which cores are enabled.', 'Not for weights — think of it as the chip’s burned-in config.json.', '08_memory_on_the_die'],
+    isp: ['ISP / DSP', 'Fixed-function and programmable blocks for camera pipelines and signal processing that often feed the NPU.', 'The pre-processing you wrote in torchvision transforms, hardened into silicon.', '18_architecture_zoo'],
+    pll: ['PLL & clocks', 'Phase-locked loops make the GHz clocks; a clock tree delivers them to every flip-flop.', 'The clock is the heartbeat that every “cycle” count in a design review refers to.', '04_clocks_registers_pipelines'],
+    io: ['PCIe / SerDes / IO ring', 'High-speed serial links and pads at the die edge — how the chip talks to a host or to other chips.', 'The pipe a host uses to send tensors to an accelerator card.', '16_soc_sip_cowos'],
+    dft: ['DFT & debug', 'Scan chains, JTAG and BIST: structures that let a tester check every flip-flop and memory after manufacture.', 'Unit tests that ship inside the chip.', '15_verification']
+  };
+  F.die = function (el) {
+    var W = 640, H = 460, s = '';
+    s += r(6, 6, W - 12, H - 12, 'bk', 14);
+    // pad ring
+    for (var i = 0; i < 30; i++) { s += r(22 + i * 20, 12, 10, 8, 'ln2', 1) + r(22 + i * 20, H - 20, 10, 8, 'ln2', 1); }
+    for (var j = 0; j < 20; j++) { s += r(12, 30 + j * 20, 8, 10, 'ln2', 1) + r(W - 20, 30 + j * 20, 8, 10, 'ln2', 1); }
+    s += r(28, 28, W - 56, H - 56, 'bx', 8);
+    // NoC ring
+    s += '<path id="nocp" d="M60 240 H580 M320 60 V420" class="ln2"/>';
+    s += p('M60 240 H580 M320 64 V416', 'ln dash');
+    // blocks
+    function blk(x, y, w, h, k, lab, cls) { return '<g class="hot" data-k="' + k + '">' + r(x, y, w, h, cls, 5) + t(x + 8, y + 15, lab, 'h') + '</g>'; }
+    s += blk(44, 44, 150, 120, 'ap', 'AP cluster', 'k1');
+    for (var c = 0; c < 4; c++) s += r(56 + (c % 2) * 66, 66 + Math.floor(c / 2) * 46, 58, 38, 'bx', 3) + t(85 + (c % 2) * 66, 89 + Math.floor(c / 2) * 46, 'core ' + c, 'sm mid');
+    s += blk(214, 44, 330, 180, 'mac', 'NPU · MAC array', 'k4');
+    for (var a = 0; a < 12; a++) for (var b = 0; b < 6; b++) s += '<rect x="' + (232 + a * 24) + '" y="' + (70 + b * 24) + '" width="18" height="18" rx="2" class="acb pulse" style="animation-delay:' + ((a + b) * 0.08).toFixed(2) + 's"/>';
+    s += blk(214, 236, 160, 34, 'lb', 'line buffer', 'k3');
+    s += blk(384, 236, 160, 34, 'ppu', 'post-proc · requant', 'k6');
+    s += blk(214, 282, 330, 70, 'sram', 'SRAM macros · global buffer', 'k2');
+    for (var m = 0; m < 8; m++) s += r(224 + m * 40, 306, 34, 38, 'bx', 2);
+    s += blk(44, 178, 150, 80, 'isp', 'ISP / DSP', 'k5');
+    s += blk(44, 272, 72, 46, 'otp', 'OTP', 'k3');
+    s += blk(122, 272, 72, 46, 'pll', 'PLL', 'k1');
+    s += blk(44, 332, 150, 40, 'dft', 'DFT · JTAG · BIST', 'bx');
+    s += blk(44, 386, 500, 34, 'ddr', 'LPDDR / DDR PHY + memory controller', 'k5');
+    s += blk(556, 44, 40, 376, 'io', 'IO', 'k1');
+    s += '<g class="hot" data-k="noc">' + r(300, 226, 40, 12, 'acb', 3) + t(320, 235, 'NoC', 'sm mid') + '</g>';
+    // packets
+    s += '<circle r="4" class="flowdot"><animateMotion dur="3.2s" repeatCount="indefinite" path="M60 240 H580"/></circle>';
+    s += '<circle r="4" class="flowdot"><animateMotion dur="2.6s" repeatCount="indefinite" path="M320 416 V64"/></circle>';
+    s += '<circle r="3.5" class="flowdot"><animateMotion dur="4s" begin="1s" repeatCount="indefinite" path="M580 240 H60"/></circle>';
+    el.innerHTML = svg(W, H, s, 'An interactive die floorplan of an ML SoC');
+    var info = document.getElementById('dieInfo');
+    function show(k) {
+      var d = DIE[k]; if (!d || !info) return;
+      info.innerHTML = '<span class="di-k">block · ' + k + '</span><b>' + d[0] + '</b>' + d[1] + '<span class="di-ml">' + d[2] + '</span> <a href="' + HW.base + '/' + d[3] + '.html">Chapter ' + (+d[3].slice(0, 2)) + ' →</a>';
+    }
+    el.querySelectorAll('.hot').forEach(function (g) {
+      g.setAttribute('tabindex', '0');
+      var go = function () { el.querySelectorAll('.hot.on').forEach(function (x) { x.classList.remove('on'); }); g.classList.add('on'); show(g.getAttribute('data-k')); };
+      g.addEventListener('click', go); g.addEventListener('mouseenter', go); g.addEventListener('focus', go);
+    });
+  };
+
+  // ============================================================== Ch 1: the room
+  F.room = function (el) {
+    var W = 720, H = 330, s = '';
+    var lanes = [['ML / algorithms', 'k6', 30], ['Front-end (logic)', 'k1', 130], ['Back-end (physical)', 'k3', 230]];
+    lanes.forEach(function (l) { s += r(10, l[2], W - 20, 86, 'bk', 8) + t(22, l[2] + 16, l[0], 'sm'); });
+    var B = [
+      ['algo', 40, 50, 'Model + QM', 'quantizer, golden', 'k6'], ['cmod', 170, 50, 'C / fixed-pt model', 'bit-accurate', 'k6'], ['comp', 300, 50, 'Compiler / SW', 'graph → commands', 'k6'], ['fw', 560, 50, 'Firmware / driver', 'runs on the AP', 'k6'],
+      ['arch', 40, 150, 'Architecture', 'spec, PPA targets', 'k1'], ['rtl', 170, 150, 'RTL design', 'Verilog / SV', 'k1'], ['dv', 300, 150, 'Verification', 'testbench, coverage', 'k1'], ['emu', 430, 150, 'Emulation / FPGA', 'run real workloads', 'k1'],
+      ['syn', 170, 250, 'Synthesis', 'RTL → gates', 'k3'], ['dft', 300, 250, 'DFT', 'scan, BIST', 'k3'], ['pd', 430, 250, 'Physical design', 'place, route, timing', 'k3'], ['to', 560, 250, 'Sign-off → tape-out', 'GDSII to the fab', 'k3']
+    ];
+    B.forEach(function (b) { s += box(b[1], b[2], 118, 52, b[3], b[4], b[5], b[0]); });
+    s += arrow(158, 76, 168, 76) + arrow(288, 76, 298, 76) + arrow(418, 76, 556, 76, 'ln dash');
+    s += arrow(158, 176, 168, 176) + arrow(288, 176, 298, 176) + arrow(418, 176, 428, 176);
+    s += arrow(229, 202, 229, 248) + arrow(288, 276, 298, 276) + arrow(418, 276, 428, 276) + arrow(548, 276, 558, 276);
+    s += arrow(229, 102, 229, 148, 'ac') + t(236, 130, 'bit-exact reference', 'sm acc');
+    s += arrow(359, 102, 359, 148, 'ac') + t(366, 130, 'test vectors', 'sm acc');
+    el.innerHTML = svg(W, H, s, 'Who builds an ML chip: three swim lanes');
+    hot(el, {
+      algo: '<b>Model + quantized model (QM).</b> Your team. You own the FP32 reference and the fake-quant model, and you decide the number formats that become a hardware spec.' + link('12_the_four_models'),
+      cmod: '<b>Bit-accurate C/C++ model.</b> Integer-only re-implementation of each kernel that must match the RTL bit for bit. Often owned jointly by the algorithm and architecture teams.' + link('12_the_four_models'),
+      comp: '<b>Compiler / software.</b> Turns your graph into the command stream the chip executes: tiling, scheduling, memory allocation.' + link('17_compiler_modes'),
+      fw: '<b>Firmware and driver.</b> Code on the application processor (AP) that loads programs, starts the NPU and handles interrupts.' + link('16_soc_sip_cowos'),
+      arch: '<b>Architecture.</b> Decides how many MACs, how much SRAM, which datatypes, which dataflow — and writes the spec with PPA targets.' + link('10_ppa_and_die_economics'),
+      rtl: '<b>RTL design.</b> Writes the Verilog/SystemVerilog that describes registers and the logic between them.' + link('03_verilog_and_rtl'),
+      dv: '<b>Design verification (DV).</b> Usually the biggest front-end team. Builds testbenches that compare RTL against reference models until coverage closes.' + link('15_verification'),
+      emu: '<b>Emulation / FPGA prototyping.</b> Maps the RTL onto special hardware to run real networks and firmware before silicon exists.' + link('14_simulators_and_emulators'),
+      syn: '<b>Synthesis.</b> Turns RTL into a netlist of standard cells. This is where gate count and area first become real numbers.' + link('07_gate_count_and_area'),
+      dft: '<b>Design for test.</b> Inserts scan chains and memory BIST so every manufactured die can be tested.' + link('15_verification'),
+      pd: '<b>Physical design.</b> Floorplan, placement, clock tree, routing, timing closure — turning the netlist into geometry.' + link('10_ppa_and_die_economics'),
+      to: '<b>Sign-off and tape-out.</b> Final timing, power, DRC and LVS checks; the GDSII database goes to the foundry.' + link('02_abstraction_ladder')
+    }, 'Click any box to see who owns it and where you plug in. The copper arrows are your two hand-offs.');
+  };
+
+  // ============================================================== Ch 2: the ladder
+  F.ladder = function (el) {
+    var R = [
+      ['PyTorch / FP32', 'reference model', 'tensors, FP32', 'GPU: ~10¹² MAC/s', 'k6'],
+      ['Quantized model (QM)', 'fake-quant in float', 'INT8 values held in FP32', 'GPU: ~10¹² MAC/s', 'k6'],
+      ['Fixed-point C model', 'bit-accurate kernels', 'int8 / int32, exact rounding', 'CPU: ~10⁹ MAC/s', 'k4'],
+      ['SystemC / TLM', 'transactions + timing', 'messages, approximate cycles', '~10⁶–10⁸ events/s', 'k4'],
+      ['RTL (Verilog)', 'registers + logic', 'bits, every clock cycle', 'sim: ~10²–10⁶ cycles/s', 'k1'],
+      ['Gate netlist', 'standard cells', 'NAND, NOR, flip-flops', 'sim: slower than RTL', 'k1'],
+      ['Layout (GDSII)', 'polygons on masks', 'shapes, metal layers', 'not simulated — checked', 'k3']
+    ];
+    var W = 720, H = 40 + R.length * 50, s = '';
+    s += t(260, 22, 'what it is', 'sm') + t(420, 22, 'what a number is', 'sm') + t(590, 22, 'how fast it runs', 'sm');
+    R.forEach(function (row, i) {
+      var y = 32 + i * 50, x = 10 + i * 18;
+      s += '<g class="hot" data-k="' + i + '">' + r(x, y, 220 - i * 18 + 18, 40, row[4], 6) + t(x + 10, y + 25, row[0], 'h') + '</g>';
+      s += t(260, y + 25, row[1], 'ui') + t(420, y + 25, row[2], 'ui sm') + t(590, y + 25, row[3], 'sm');
+      if (i) s += p('M' + (x - 8) + ' ' + (y - 10) + ' v14 h6', 'ln2');
+    });
+    el.innerHTML = svg(W, H, s, 'The abstraction ladder from PyTorch to layout');
+    hot(el, {
+      0: '<b>The reference.</b> Float everything. It defines “correct” for the whole project, and it is the only rung that knows nothing about hardware.',
+      1: '<b>QM — quantized model.</b> Same graph with quantize/dequantize inserted. Values are restricted to the INT8 grid, but arithmetic is still float, so accumulation order and rounding are not yet the hardware’s.',
+      2: '<b>Fixed-point kernel.</b> Integer-only C/C++ (or NumPy with int64) that reproduces exactly what the silicon computes: accumulator width, rounding, saturation, lookup tables. The golden model for RTL.',
+      3: '<b>SystemC / TLM.</b> C++ modules that exchange transactions with timing annotations. Used for architecture exploration and to give software teams a virtual chip years early.',
+      4: '<b>RTL.</b> Register-transfer level: Verilog that says what each register holds on the next clock edge. The first rung that describes hardware rather than computation.',
+      5: '<b>Netlist.</b> The RTL after synthesis: thousands to billions of standard-cell instances wired together. Gate count is measured here.',
+      6: '<b>Layout.</b> Geometry. Physical design turns the netlist into polygons on ~15–20 metal layers; the file that goes to the foundry is the GDSII (or OASIS).'
+    }, 'Each step down trades speed of simulation for faithfulness to the silicon. Click a rung.');
+  };
+
+  // ============================================================== Ch 3: MAC schematic
+  F.macsch = function (el) {
+    var W = 660, H = 220, s = '';
+    s += r(20, 40, 60, 40, 'k1', 5) + t(50, 65, 'a[7:0]', 'mid') + r(20, 120, 60, 40, 'k1', 5) + t(50, 145, 'b[7:0]', 'mid');
+    s += arrow(80, 60, 150, 90) + arrow(80, 140, 150, 110);
+    s += '<circle cx="180" cy="100" r="28" class="k4"/>' + t(180, 106, '×', 'lg mid');
+    s += arrow(208, 100, 290, 100) + t(250, 92, '16 b', 'sm mid');
+    s += '<circle cx="320" cy="100" r="28" class="k4"/>' + t(320, 106, '+', 'lg mid');
+    s += arrow(348, 100, 430, 100) + t(390, 92, '32 b', 'sm mid');
+    s += r(430, 70, 90, 60, 'acb', 5) + t(475, 96, 'acc', 'h mid') + t(475, 112, 'register', 'sm mid');
+    s += p('M460 130 l15 -12 l15 12', 'ac');
+    s += arrow(520, 100, 600, 100, 'ac') + t(610, 104, 'out', '');
+    s += p('M475 130 V190 H320 V128', 'ln') + t(400, 204, 'feedback: acc ← acc + a·b', 'sm mid');
+    s += p('M475 30 V70', 'ln dash') + t(475, 24, 'clk ↑', 'acc mid');
+    el.innerHTML = svg(W, H, s, 'A multiply-accumulate unit as a schematic');
+  };
+
+  // ============================================================== Ch 4: critical path & pipeline
+  F.critpath = function (el) {
+    var W = 680, H = 230, s = '';
+    function ff(x, y) { return r(x, y, 26, 44, 'acb', 3) + p('M' + (x + 4) + ' ' + (y + 44) + ' l9 -8 l9 8', 'ac'); }
+    s += t(10, 20, 'one stage: the clock must wait for the slowest path', 'h');
+    s += ff(20, 40) + ff(620, 40);
+    s += '<path d="M60 62 C 150 20, 250 100, 330 50 S 520 90, 612 62" class="ln"/>' + '<path d="M60 62 C 160 120, 360 10, 612 62" class="ln2"/>';
+    s += '<path d="M60 62 C 200 100, 420 30, 612 62" class="ac"/>' + t(330, 108, 'critical path = 3.0 ns  →  f_max ≈ 330 MHz', 'acc mid');
+    s += t(10, 150, 'three stages: registers cut the path; each piece only needs 1.0 ns + overhead', 'h');
+    s += ff(20, 166) + ff(226, 166) + ff(432, 166) + ff(620, 166);
+    s += p('M50 188 H222', 'ac') + p('M256 188 H428', 'ac') + p('M462 188 H616', 'ac');
+    s += t(136, 222, '1.0 ns', 'sm mid') + t(342, 222, '1.0 ns', 'sm mid') + t(540, 222, '1.0 ns', 'sm mid');
+    el.innerHTML = svg(W, H, s, 'Critical path and pipelining');
+  };
+
+  // ============================================================== Ch 5: three routes to RTL
+  F.routes = function (el) {
+    var W = 720, H = 270, s = '';
+    var L = [
+      ['hand', 'Hand-written RTL', ['spec + whiteboard', 'Verilog / SV by an engineer', 'RTL'], 'k1', 'max control · max effort'],
+      ['hls', 'High-level synthesis (C-to-RTL)', ['C++ / SystemC + pragmas', 'HLS scheduler & binder', 'RTL'], 'k4', 'fast iteration · less control'],
+      ['gen', 'Generator / compiler-generated', ['parameters or a model graph', 'Chisel · SpinalHDL · in-house generator', 'RTL'], 'k2', 'one source → many chips']
+    ];
+    L.forEach(function (l, i) {
+      var y = 24 + i * 82;
+      s += '<g class="hot" data-k="' + l[0] + '">' + r(10, y, 700, 68, 'bk', 8) + t(22, y + 18, l[1], 'h') + t(698, y + 18, l[4], 'sm end') + '</g>';
+      l[2].forEach(function (b, j) { s += r(22 + j * 236, y + 28, j === 2 ? 70 : 200, 30, j === 2 ? 'acb' : l[3], 5) + t(22 + j * 236 + (j === 2 ? 35 : 100), y + 47, b, 'ui mid sm'); if (j < 2) s += arrow(224 + j * 236, y + 43, 256 + j * 236, y + 43); });
+    });
+    el.innerHTML = svg(W, H, s, 'Three routes from an idea to RTL');
+    hot(el, {
+      hand: '<b>Hand-written RTL.</b> An engineer writes every register and every mux. Best area and timing for a given block when done well — and the slowest to change. Still the norm for MAC arrays, interfaces and anything timing-critical.',
+      hls: '<b>HLS (C-to-RTL).</b> You write an untimed C++ function and pragmas (unroll, pipeline, partition). The tool schedules operations into clock cycles and allocates hardware. Great for exploring datapaths; quality depends heavily on how the C is written.',
+      gen: '<b>Generators and compiler-generated RTL.</b> A program writes the RTL: Chisel or SpinalHDL code elaborates parameterized hardware, or an in-house compiler emits RTL straight from a network description. One source yields many configurations — the basis of most accelerator “design-space exploration”.'
+    }, 'Click a route.');
+  };
+
+  // ============================================================== Ch 6: FPGA fabric + LUT
+  F.fpga = function (el) {
+    var W = 660, H = 300, s = '', cols = 18, rows = 10;
+    s += r(6, 6, W - 12, H - 12, 'bk', 10);
+    for (var c = 0; c < cols; c++) for (var rr = 0; rr < rows; rr++) {
+      var x = 30 + c * 34, y = 24 + rr * 26, k = (c === 5 || c === 12) ? 'dsp' : (c === 8 || c === 15) ? 'bram' : 'clb';
+      s += '<g class="hot" data-k="' + k + '">' + r(x, y, 28, 20, k === 'dsp' ? 'k4' : k === 'bram' ? 'k2' : 'bx', 2) + '</g>';
+    }
+    for (var i = 0; i < 18; i++) s += '<g class="hot" data-k="io">' + r(30 + i * 34, 12, 28, 6, 'k1', 1) + r(30 + i * 34, 288, 28, 6, 'k1', 1) + '</g>';
+    el.innerHTML = svg(W, H, s, 'An FPGA fabric: logic blocks, DSP columns, block RAM columns, IO');
+    hot(el, {
+      clb: '<b>Configurable logic block.</b> A handful of 6-input lookup tables (LUTs) and flip-flops. A LUT is a tiny 64-bit memory: the configuration bits <i>are</i> the truth table, so any 6-input function costs the same.',
+      dsp: '<b>DSP slice.</b> A hardened multiplier + adder (for example 27×18 bits in recent AMD parts). Your INT8 MACs map here first; when DSPs run out, multipliers spill into LUTs and get expensive.',
+      bram: '<b>Block RAM.</b> Hardened SRAM columns (36 Kb blocks in AMD fabrics, plus larger UltraRAM). On-chip weights and line buffers live here.',
+      io: '<b>IO and transceivers.</b> Pins and high-speed serial links around the edge.'
+    }, 'Click a tile: grey = logic (LUT+FF), ochre = DSP column, teal = block RAM, blue = IO.');
+  };
+
+  // ============================================================== Ch 7: partial-product array
+  F.pparray = function (el) {
+    el.innerHTML = '<div class="fig-ctl"><label>operand bits n <input type="range" min="2" max="16" value="8" class="pp-n"></label><b class="pp-v"></b></div><div class="pp-svg"></div>';
+    var inp = el.querySelector('.pp-n'), out = el.querySelector('.pp-svg'), v = el.querySelector('.pp-v');
+    function draw() {
+      var n = +inp.value, cs = Math.min(18, 300 / n), W = 680, H = 60 + n * cs + 70, s = '';
+      for (var i = 0; i < n; i++) for (var j = 0; j < n; j++) s += '<rect x="' + (330 - (j + i) * cs * 0.98 + n * cs * .4) + '" y="' + (30 + i * cs) + '" width="' + (cs - 3) + '" height="' + (cs - 3) + '" rx="2" class="k4"/>';
+      s += t(10, 20, 'multiplier: n × n partial-product bits', 'h');
+      var ay = 40 + n * cs + 20;
+      s += t(10, ay, 'adder: n bits', 'h');
+      for (var a = 0; a < n; a++) s += '<rect x="' + (330 - a * cs * .98 + n * cs * .4) + '" y="' + (ay + 8) + '" width="' + (cs - 3) + '" height="' + (cs - 3) + '" rx="2" class="k2"/>';
+      out.innerHTML = svg(W, ay + 8 + cs + 6, s, 'Partial-product bits of an n-bit multiplier');
+      v.textContent = n * n + ' partial-product bits vs ' + n + ' adder bits  →  ×' + n + ' more';
+    }
+    inp.addEventListener('input', draw); draw();
+  };
+
+  // ============================================================== Ch 8: memory hierarchy
+  F.memhier = function (el) {
+    var rows = [
+      ['flop', 'Flip-flops / registers', 'in the datapath', 'k4', 1, 'bits to a few KB'],
+      ['rf', 'Register files', 'multi-ported SRAM-ish', 'k4', 2, 'KB'],
+      ['sram', 'SRAM macros', 'compiler-generated', 'k2', 3, 'MB to hundreds of MB'],
+      ['rom', 'ROM / OTP / eFuse', 'boot code, trims, keys', 'k3', 2, 'bits to KB'],
+      ['dram', 'DRAM: LPDDR / DDR / GDDR', 'off-die, on the board', 'k5', 4, 'GB'],
+      ['hbm', 'HBM stacks', 'off-die, in the package', 'k5', 4, 'tens to hundreds of GB'],
+      ['flash', 'Flash', 'off-die, non-volatile', 'k1', 5, 'GB to TB']
+    ];
+    var W = 700, H = 40 + rows.length * 40, s = '';
+    s += r(8, 28, 400, 4 * 40 + 2, 'bk', 8) + t(16, 22, 'ON THE DIE', 'sm acc');
+    s += t(16, 22 + 4 * 40 + 22, 'OFF THE DIE', 'sm');
+    rows.forEach(function (row, i) {
+      var y = 34 + i * 40 + (i > 3 ? 14 : 0);
+      s += '<g class="hot" data-k="' + row[0] + '">' + r(18, y, 380, 30, row[3], 5) + t(28, y + 19, row[1], 'h') + t(388, y + 19, row[2], 'sm end') + '</g>';
+      s += t(420, y + 19, row[5], 'ui sm');
+      s += r(560, y + 6, row[4] * 26, 18, 'k5', 3) + t(560 + row[4] * 26 + 6, y + 19, ['', 'fast', 'fast', 'medium', 'slow', 'slowest'][row[4]], 'sm');
+    });
+    s += t(560, 22 + 4 * 40 + 22 + 14, '', 'sm');
+    el.innerHTML = svg(W, H + 20, s, 'Where memory lives: on the die and off it');
+    hot(el, {
+      flop: '<b>Flip-flops.</b> Single bits built from ~20–24 transistors each; the fastest, most flexible and most expensive storage per bit. Pipeline registers, accumulators and state machines.' + link('04_clocks_registers_pipelines'),
+      rf: '<b>Register files.</b> Small multi-ported arrays (several reads and writes per cycle) feeding compute units, like the vector registers in a CPU or the operand buffers in a PE.',
+      sram: '<b>SRAM.</b> 6-transistor cells, read in about a cycle, kept alive by power. Generated as “macros” by a memory compiler in fixed sizes. Most of an ML chip’s on-die capacity.',
+      rom: '<b>ROM, OTP and eFuse.</b> Non-volatile or fixed storage: boot ROM holds the first code the AP runs; OTP holds things written once at test (trim, keys, IDs, disabled cores).',
+      dram: '<b>DRAM.</b> One transistor + one capacitor per bit — dense and cheap, but a different manufacturing process, so it lives on separate chips. Every access costs ~100× an SRAM access in energy.',
+      hbm: '<b>HBM.</b> DRAM dies stacked with through-silicon vias and placed beside the processor on an interposer: a 1024- or 2048-bit-wide bus instead of 32 or 64.' + link('16_soc_sip_cowos'),
+      flash: '<b>Flash.</b> Non-volatile storage for firmware and model files; read at boot, never used as working memory.'
+    }, 'Bars show access cost (energy and latency grow left to right). Click a row.');
+  };
+
+  // ============================================================== Ch 8: 6T SRAM cell
+  F.sram6t = function (el) {
+    var W = 520, H = 220, s = '';
+    s += p('M40 40 H480', 'ln') + t(484, 44, 'WL (word line)', 'sm');
+    s += p('M80 40 V200', 'ln') + t(64, 214, 'BL', 'sm') + p('M440 40 V200', 'ln') + t(426, 214, 'BL̄', 'sm');
+    s += r(110, 80, 40, 24, 'k1', 3) + t(130, 96, 'M5', 'sm mid') + p('M80 92 H110 M150 92 H190', 'ln') + p('M130 40 V80', 'ln dash');
+    s += r(370, 80, 40, 24, 'k1', 3) + t(390, 96, 'M6', 'sm mid') + p('M410 92 H440 M370 92 H330', 'ln') + p('M390 40 V80', 'ln dash');
+    s += '<path d="M200 80 L240 100 L200 120 Z" class="k4"/><circle cx="244" cy="100" r="4" class="k4"/>' + t(205, 140, 'inverter', 'sm');
+    s += '<path d="M320 130 L280 150 L320 170 Z" class="k4"/><circle cx="276" cy="150" r="4" class="k4"/>' + t(285, 190, 'inverter', 'sm');
+    s += p('M190 92 V100 H200 M248 100 H330 V92', 'ac') + p('M330 92 V150 H320 M272 150 H190 V100', 'ac');
+    s += t(200, 64, 'two cross-coupled inverters (4 transistors) hold one bit', 'ui sm');
+    el.innerHTML = svg(W, H, s, 'A 6-transistor SRAM cell');
+  };
+
+  // ============================================================== Ch 9: accelerator block diagram
+  F.accel = function (el) {
+    var W = 720, H = 330, s = '';
+    s += box(10, 140, 90, 50, 'DRAM', 'off-chip', 'k5', 'dram') + arrow(100, 165, 128, 165);
+    s += box(130, 140, 80, 50, 'DMA', 'moves tiles', 'bx', 'dma');
+    s += arrow(210, 155, 240, 90) + arrow(210, 175, 240, 240);
+    s += box(240, 60, 130, 56, 'Weight buffer', 'SRAM', 'k2', 'wbuf');
+    s += box(240, 214, 130, 56, 'Activation buffer', 'SRAM (IFM)', 'k2', 'abuf');
+    s += box(390, 214, 100, 56, 'Line buffer', 'K−1 rows', 'k3', 'lb');
+    s += arrow(370, 242, 388, 242);
+    s += '<g class="hot" data-k="mac">' + r(400, 50, 150, 140, 'k4', 6) + t(475, 68, 'MAC array', 'h mid');
+    for (var i = 0; i < 6; i++) for (var j = 0; j < 5; j++) s += r(414 + i * 22, 78 + j * 21, 16, 15, 'acb', 2);
+    s += '</g>';
+    s += arrow(370, 88, 398, 88) + arrow(440, 214, 440, 192);
+    s += box(570, 60, 140, 46, 'Accumulators', 'INT32 partial sums', 'k6', 'acc') + arrow(550, 100, 568, 84);
+    s += box(570, 126, 140, 56, 'Post-processing', 'bias · requant · act', 'k6', 'ppu') + arrow(640, 106, 640, 124);
+    s += box(570, 214, 140, 46, 'Output buffer', 'SRAM (OFM)', 'k2', 'obuf') + arrow(640, 182, 640, 212);
+    s += p('M640 260 V300 H170 V192', 'ln dash') + t(400, 316, 'write back to DRAM or feed the next layer', 'sm mid');
+    s += box(130, 20, 220, 30, 'Controller / sequencer', '', 'k1', 'ctl');
+    el.innerHTML = svg(W, H, s, 'Block diagram of an ML accelerator');
+    hot(el, {
+      dram: '<b>DRAM.</b> Where the full model and big activations live. The accelerator’s job is to touch it as rarely as possible.',
+      dma: '<b>DMA engine.</b> Copies tiles between DRAM and on-chip SRAM while the MACs compute — double buffering hides the transfer time.',
+      wbuf: '<b>Weight buffer.</b> SRAM holding the weights of the current layer or tile. Sized by the largest tile the compiler wants to keep resident.',
+      abuf: '<b>Activation buffer.</b> Input feature maps (IFM) for the current layer.',
+      lb: '<b>Line buffer.</b> For convolutions on streaming images: keeps the last K−1 rows so each new pixel completes a K×K window without re-reading memory.',
+      mac: '<b>MAC array.</b> The compute. Its shape (e.g. 32×32) and dataflow (weight-, output- or row-stationary) decide which loops of the convolution run in parallel.',
+      acc: '<b>Accumulators.</b> Wide registers (often 32-bit for INT8 inputs) so that sums over thousands of products never overflow.',
+      ppu: '<b>Post-processing unit.</b> Bias add, requantization (integer multiply + shift + round), activation, pooling, sometimes a lookup table for SiLU/GELU. Your quantizer’s scales live here.',
+      obuf: '<b>Output buffer.</b> Output feature maps (OFM), 8-bit again, ready for the next layer or for DRAM.',
+      ctl: '<b>Controller.</b> A sequencer or small CPU that steps through the command stream written by the compiler (or hand-written firmware).'
+    }, 'Click a block — follow a tile from DRAM to the MACs and back.');
+  };
+
+  // ============================================================== Ch 9: stationarity
+  F.stationary = function (el) {
+    var W = 720, H = 200, s = '';
+    var D = [['Weight stationary', 'weights stay in each PE; inputs flow →, partial sums flow ↓', 'k4', 'TPU v1, NVDLA-style'], ['Output stationary', 'each PE owns one output; inputs → and weights ↓ flow past', 'k2', 'many CNN NPUs'], ['Row stationary', 'a row of filter × a row of input per PE; mixes reuse', 'k6', 'Eyeriss']];
+    D.forEach(function (d, i) {
+      var x = 10 + i * 238;
+      s += r(x, 10, 226, 180, 'bk', 8) + t(x + 10, 30, d[0], 'h');
+      for (var a = 0; a < 4; a++) for (var b = 0; b < 4; b++) s += r(x + 54 + a * 30, 44 + b * 26, 24, 20, d[2], 3);
+      if (i === 0) for (var c = 0; c < 4; c++) { s += arrow(x + 30, 54 + c * 26, x + 50, 54 + c * 26, 'ac'); s += arrow(x + 66 + c * 30, 150, x + 66 + c * 30, 160); }
+      if (i === 1) for (var e = 0; e < 4; e++) { s += arrow(x + 30, 54 + e * 26, x + 50, 54 + e * 26, 'ac'); s += arrow(x + 66 + e * 30, 34, x + 66 + e * 30, 42, 'ac'); }
+      if (i === 2) for (var f = 0; f < 4; f++) s += p('M' + (x + 52) + ' ' + (44 + f * 26) + ' l120 20', 'ln2');
+      s += t(x + 10, 174, d[1].slice(0, 36), 'sm') + t(x + 10, 186, d[1].slice(36), 'sm');
+      s += t(x + 216, 30, d[3], 'sm end');
+    });
+    el.innerHTML = svg(W, H, s, 'Three dataflows for a MAC array');
+  };
+
+  // ============================================================== Ch 10: PPA triangle
+  F.ppa = function (el) {
+    var W = 520, H = 280, s = '';
+    s += '<path d="M260 30 L470 250 L50 250 Z" class="acb"/>';
+    s += t(260, 20, 'PERFORMANCE', 'h mid') + t(260, 268 + 8, '', '') + t(40, 270, 'POWER', 'h') + t(480, 270, 'AREA', 'h end');
+    s += '<circle cx="260" cy="180" r="7" class="acf"/>' + t(270, 176, 'your design', 'sm');
+    s += t(150, 140, 'more MACs, higher clock', 'sm end') + t(372, 140, 'more SRAM, wider datapaths', 'sm') + t(260, 238, 'lower voltage, clock gating, fewer bits', 'sm mid');
+    el.innerHTML = svg(W, H, s, 'The PPA triangle');
+  };
+
+  // ============================================================== Ch 11: bit-width river
+  F.bitriver = function (el) {
+    var W = 720, H = 200, s = '';
+    var st = [['input x', 8, 'k1'], ['weight w', 8, 'k1'], ['product x·w', 16, 'k4'], ['sum of K=1024', 26, 'k4'], ['acc register', 32, 'k6'], ['× M (int32) ≫ shift', 32, 'k6'], ['round + saturate', 8, 'k3']];
+    st.forEach(function (q, i) {
+      var x = 10 + i * 101, h = q[1] * 4.2, y = 100 - h / 2;
+      s += r(x, y, 86, h, q[2], 4) + t(x + 43, 100 + 4, q[1] + ' b', 'h mid') + t(x + 43, 186, q[0], 'sm mid');
+      if (i) s += arrow(x - 14, 100, x - 2, 100);
+    });
+    el.innerHTML = svg(W, H, s, 'How bit-width grows and shrinks through a MAC and requantization');
+  };
+
+  // ============================================================== Ch 12: the four models
+  F.four = function (el) {
+    var W = 720, H = 300, s = '';
+    var M = [['ref', 'Reference', 'FP32 · PyTorch', 'k6'], ['qm', 'QM', 'fake-quant, float math', 'k6'], ['fxp', 'Fixed-point kernel', 'C/C++ · int only', 'k4'], ['rtl', 'RTL', 'Verilog · simulated', 'k1']];
+    M.forEach(function (m, i) { s += box(20 + i * 178, 90, 148, 64, m[1], m[2], m[3], m[0]); if (i) s += arrow(20 + i * 178 - 30, 122, 20 + i * 178 - 2, 122); });
+    s += p('M94 88 C 94 30, 272 30, 272 88', 'ln dash') + t(183, 42, 'quantization error: RRMSE, cosine, task accuracy', 'sm mid');
+    s += p('M272 156 C 272 200, 450 200, 450 156', 'ac') + t(361, 206, 'within rounding (≤ 1 LSB, rare)', 'sm mid acc');
+    s += p('M450 88 C 450 30, 628 30, 628 88', 'ac') + t(539, 42, 'must match bit for bit', 'h mid acc');
+    s += p('M94 156 C 94 300, 628 300, 628 156', 'ln2') + t(361, 280, 'end-to-end sanity: dequantized RTL output vs FP32', 'sm mid');
+    el.innerHTML = svg(W, H, s, 'The four models and how they are compared');
+    hot(el, {
+      ref: '<b>Reference.</b> The trained network in FP32 (or BF16). Defines the task accuracy everything else is judged against.',
+      qm: '<b>QM — the quantized model.</b> The reference with quantize→dequantize pairs inserted (fake quantization). It predicts the accuracy you will get, but its arithmetic is still floating point.',
+      fxp: '<b>Fixed-point kernel.</b> Integer-only code that reproduces the hardware exactly: int8 inputs, int32 accumulator, the exact requant multiplier and shift, the exact rounding and saturation, the exact lookup table for non-linear functions.',
+      rtl: '<b>RTL.</b> The hardware itself, in simulation. Its outputs must equal the fixed-point kernel’s outputs bit for bit, on every test vector.'
+    }, 'Click a model. Arrows show the comparisons a team runs.');
+  };
+
+  // ============================================================== Ch 13: kernel boundary
+  F.boundary = function (el) {
+    var W = 720, H = 210, s = '';
+    s += r(150, 30, 420, 120, 'bk', 10) + t(160, 48, 'one fused hardware kernel', 'sm acc');
+    var k = [['conv', 'int8 × int8'], ['+ bias', 'int32'], ['requant', 'int32 → int8'], ['ReLU / LUT', 'int8']];
+    k.forEach(function (q, i) { s += r(166 + i * 100, 64, 88, 50, i < 2 ? 'k4' : 'k6', 5) + t(210 + i * 100, 88, q[0], 'h mid') + t(210 + i * 100, 104, q[1], 'sm mid'); if (i) s += arrow(156 + i * 100, 89, 164 + i * 100, 89); });
+    s += r(20, 64, 100, 50, 'k1', 5) + t(70, 88, 'IFM', 'h mid') + t(70, 104, 'int8 + scale', 'sm mid') + arrow(120, 89, 164, 89);
+    s += r(600, 64, 100, 50, 'k1', 5) + t(650, 88, 'OFM', 'h mid') + t(650, 104, 'int8 + scale', 'sm mid') + arrow(556, 89, 598, 89, 'ac');
+    s += p('M650 116 V170', 'ac') + t(650, 186, 'dequantize here: ŷ = s·(q − z)', 'acc mid') + t(650, 200, 'compare with FP32 at the same point', 'sm mid');
+    s += p('M360 116 V170', 'ln dash') + t(360, 186, 'no tap: intermediate int32 is internal', 'sm mid');
+    el.innerHTML = svg(W, H, s, 'Where to compare: at the kernel boundary');
+  };
+
+  // ============================================================== Ch 14: speed ladder
+  F.speeds = function (el) {
+    var H0 = window.HWC, rows = H0 ? H0.SIMS : [];
+    var W = 720, H = 40 + rows.length * 34, s = '', x0 = 270, span = 420;
+    var lg = function (v) { return x0 + (Math.log10(v) - 1) / 8 * span; };
+    for (var d = 1; d <= 9; d++) { var x = lg(Math.pow(10, d)); s += p('M' + x + ' 24 V' + (H - 8), 'ln2 dash') + t(x, 18, d === 3 ? 'kHz' : d === 6 ? 'MHz' : d === 9 ? 'GHz' : '10^' + d, 'sm mid'); }
+    rows.forEach(function (q, i) {
+      var y = 30 + i * 34;
+      s += t(10, y + 15, q.name, 'ui sm') + r(x0, y + 2, lg(q.hz) - x0, 20, ['k5', 'k4', 'k6', 'k1', 'k2', 'k3'][i], 3) + t(lg(q.hz) + 6, y + 16, fmtHz(q.hz), 'sm');
+    });
+    el.innerHTML = svg(W, H, s, 'Simulation, emulation and prototyping speeds on a log scale');
+  };
+  function fmtHz(h) { return h >= 1e9 ? (h / 1e9) + ' GHz' : h >= 1e6 ? (h / 1e6) + ' MHz' : h >= 1e3 ? (h / 1e3) + ' kHz' : h + ' Hz'; }
+
+  // ============================================================== Ch 15: testbench
+  F.tb = function (el) {
+    var W = 720, H = 250, s = '';
+    s += r(10, 10, 700, 230, 'bk', 10) + t(22, 28, 'testbench (Python with cocotb, or SystemVerilog/UVM)', 'sm');
+    s += box(30, 90, 110, 50, 'Stimulus', 'random tensors', 'k6', 'seq');
+    s += box(170, 90, 100, 50, 'Driver', 'pins ← data', 'k1', 'drv');
+    s += box(300, 70, 120, 90, 'DUT', 'the RTL', 'k4', 'dut');
+    s += box(450, 90, 100, 50, 'Monitor', 'pins → data', 'k1', 'mon');
+    s += box(580, 120, 110, 56, 'Scoreboard', 'compare', 'k3', 'sb');
+    s += box(300, 180, 250, 44, 'Reference model (fixed-point kernel)', '', 'k6', 'ref');
+    s += box(580, 40, 110, 50, 'Coverage', 'what was tested', 'k2', 'cov');
+    s += arrow(140, 115, 168, 115) + arrow(270, 115, 298, 115) + arrow(420, 115, 448, 115) + arrow(550, 120, 578, 140) + arrow(85, 140, 85, 200) + p('M85 200 H298', 'ln') + arrow(550, 202, 600, 178, 'ac') + arrow(550, 104, 578, 70);
+    s += '<circle r="4" class="flowdot"><animateMotion dur="2.4s" repeatCount="indefinite" path="M140 115 H578"/></circle>';
+    el.innerHTML = svg(W, H, s, 'A self-checking testbench');
+    hot(el, {
+      seq: '<b>Stimulus / sequences.</b> Generates inputs: directed corner cases (max values, all zeros, saturating sums) plus constrained-random tensors from several distributions.',
+      drv: '<b>Driver.</b> Converts a transaction (“here is a 16×16 tile”) into pin wiggles on the DUT’s interface, cycle by cycle.',
+      dut: '<b>DUT — device under test.</b> The RTL block, compiled by a simulator (Verilator, Icarus, VCS, Xcelium, Questa).',
+      mon: '<b>Monitor.</b> Watches the output pins and reassembles transactions.',
+      sb: '<b>Scoreboard.</b> Compares DUT outputs with the reference model’s. For bit-exact designs, the comparison is equality — any difference is a bug in one of the two.',
+      ref: '<b>Reference model.</b> Usually the fixed-point C/C++ kernel called through DPI-C (from SystemVerilog) or directly from Python (cocotb).',
+      cov: '<b>Coverage.</b> Records which situations were exercised: every opcode, every rounding tie, saturation in both directions, every FIFO full/empty. Verification is “done” when coverage closes, not when tests pass.'
+    }, 'Click a part. The dot is one transaction travelling through.');
+  };
+
+  // ============================================================== Ch 16: SoC + CoWoS cross-section
+  F.cowos = function (el) {
+    var W = 720, H = 270, s = '';
+    s += '<g class="hot" data-k="pcb">' + r(10, 236, 700, 24, 'bk', 3) + t(20, 252, 'PCB / board', 'sm') + '</g>';
+    for (var i = 0; i < 26; i++) s += '<circle cx="' + (60 + i * 24) + '" cy="230" r="6" class="k3"/>';
+    s += '<g class="hot" data-k="sub">' + r(40, 196, 640, 28, 'k3', 3) + t(50, 214, 'organic package substrate', 'sm') + '</g>';
+    for (var j = 0; j < 40; j++) s += '<circle cx="' + (90 + j * 14) + '" cy="190" r="3.5" class="k4"/>';
+    s += '<g class="hot" data-k="int">' + r(80, 164, 560, 22, 'k2', 3) + t(90, 179, 'silicon interposer (or RDL / bridge for CoWoS-R/-L)', 'sm') + '</g>';
+    for (var k = 0; k < 12; k++) s += p('M' + (120 + k * 44) + ' 166 V186', 'ln2');
+    s += '<g class="hot" data-k="soc">' + r(230, 96, 260, 60, 'k4', 4) + t(360, 130, 'logic die (SoC / GPU / NPU)', 'h mid') + '</g>';
+    for (var h = 0; h < 2; h++) {
+      var x = h ? 520 : 100;
+      s += '<g class="hot" data-k="hbm">';
+      for (var l = 0; l < 6; l++) s += r(x, 146 - l * 16, 100, 13, l === 0 ? 'k6' : 'k5', 2);
+      s += t(x + 50, 40, 'HBM stack', 'sm mid') + p('M' + (x + 30) + ' 64 V156 M' + (x + 70) + ' 64 V156', 'ln dash') + '</g>';
+    }
+    for (var m = 0; m < 18; m++) s += '<circle cx="' + (240 + m * 14) + '" cy="160" r="2.2" class="acf"/>';
+    s += t(360, 86, 'micro-bumps (~tens of µm pitch)', 'sm mid acc');
+    el.innerHTML = svg(W, H, s, 'Cross-section of a 2.5D CoWoS-style package');
+    hot(el, {
+      soc: '<b>Logic die.</b> The compute chip — or several chiplets. Reticle-limited to ~858 mm² each, which is why big accelerators use two or more.',
+      hbm: '<b>HBM stack.</b> 8–16 DRAM dies plus a base logic die, connected vertically by through-silicon vias (TSVs). HBM4 (JEDEC JESD270-4, 2025) widens each stack’s interface to 2048 bits.',
+      int: '<b>Interposer.</b> A slab of silicon (CoWoS-S) or a redistribution layer with embedded silicon bridges (CoWoS-L) carrying thousands of fine wires between the logic die and HBM. It can be several reticles in size: 5.5× was in volume production in 2026, and 9.5× is on TSMC’s roadmap for 2027.',
+      sub: '<b>Package substrate.</b> Organic laminate that fans the fine interposer pitch out to board-scale balls; it also routes power.',
+      pcb: '<b>Board.</b> The accelerator card or server board.'
+    }, 'Click a layer. Not to scale.');
+  };
+  F.soc = function (el) {
+    var W = 720, H = 250, s = '';
+    s += r(8, 8, 704, 234, 'bk', 10) + t(20, 26, 'one die = one SoC', 'sm acc');
+    var B = [['ap', 20, 40, 150, 70, 'AP cluster', 'Arm / RISC-V cores', 'k1'], ['gpu', 20, 120, 150, 50, 'GPU', 'graphics/compute', 'k1'], ['npu', 190, 40, 170, 130, 'NPU', 'MAC array + SRAM', 'k4'], ['isp', 380, 40, 100, 60, 'ISP', 'camera', 'k5'], ['dsp', 380, 110, 100, 60, 'DSP', 'audio, radar', 'k5'], ['sec', 500, 40, 100, 60, 'Security', 'crypto, keys', 'k3'], ['otp', 500, 110, 100, 60, 'OTP / eFuse', 'trims, IDs', 'k3'], ['pmu', 620, 40, 80, 130, 'PMU', 'power, clocks', 'k2'], ['noc', 20, 180, 580, 22, 'Network-on-chip / AXI interconnect', '', 'k6'], ['mc', 20, 208, 300, 26, 'DDR controller + PHY', '', 'k5'], ['io', 330, 208, 370, 26, 'PCIe · USB · MIPI · Ethernet', '', 'k1']];
+    B.forEach(function (b) { s += '<g class="hot" data-k="' + b[0] + '">' + r(b[1], b[2], b[3], b[4], b[7], 5) + t(b[1] + 8, b[2] + 17, b[5], 'h') + (b[6] ? t(b[1] + 8, b[2] + 32, b[6], 'sm') : '') + '</g>'; });
+    el.innerHTML = svg(W, H, s, 'Blocks of a system-on-chip');
+    hot(el, {
+      ap: '<b>AP — application processor.</b> The general-purpose CPU cluster (Cortex-A or RISC-V) running Linux/Android/an RTOS, the NPU driver and the runtime. “AP” distinguishes it from small real-time MCUs elsewhere on the die.',
+      gpu: '<b>GPU.</b> Present on phone and automotive SoCs for graphics; sometimes used for ML layers the NPU cannot run.',
+      npu: '<b>NPU.</b> The ML accelerator: MAC array, SRAM, line buffers, post-processing, its own sequencer.',
+      isp: '<b>ISP.</b> Image signal processor: demosaic, denoise, tone-map — turns raw sensor data into images for the NPU.',
+      dsp: '<b>DSP.</b> Programmable vector processor (VLIW/SIMD) for audio, radar and odd layers.',
+      sec: '<b>Security island.</b> Root of trust, crypto engines, secure boot.',
+      otp: '<b>OTP / eFuse.</b> One-time-programmable bits written at test: analog trim values, unique IDs, keys, feature enables.',
+      pmu: '<b>Power management.</b> Voltage domains, power gating, DVFS, PLLs.',
+      noc: '<b>Interconnect.</b> AXI/CHI buses or a packet NoC linking every block to memory.',
+      mc: '<b>Memory controller + PHY.</b> Schedules DRAM accesses; the PHY is the mixed-signal circuit at the pins.',
+      io: '<b>IO.</b> PCIe to a host, MIPI from cameras, Ethernet, USB.'
+    }, 'Click a block.');
+  };
+
+  // ============================================================== Ch 17: compiler mode vs non-compiler mode
+  F.modes = function (el) {
+    var W = 720, H = 250, s = '';
+    s += t(10, 20, 'compiler mode', 'h acc');
+    var A = ['ONNX / graph', 'graph compiler', 'command stream', 'runtime + driver', 'NPU'];
+    A.forEach(function (a, i) { s += r(10 + i * 142, 32, 124, 44, i === 1 ? 'acb' : 'k1', 6) + t(72 + i * 142, 59, a, 'ui mid sm'); if (i) s += arrow(i * 142 - 6, 54, 8 + i * 142, 54); });
+    s += t(72 + 142, 96, 'partition · tile · schedule · allocate', 'sm mid');
+    s += t(10, 140, 'non-compiler mode', 'h');
+    var B = ['fixed network', 'hand-written FW / register table', 'NPU'];
+    B.forEach(function (b, i) { s += r(10 + i * 237, 152, i === 1 ? 260 : 200, 44, i === 1 ? 'k4' : 'k1', 6) + t(10 + i * 237 + (i === 1 ? 130 : 100), 179, b, 'ui mid sm'); if (i) s += arrow(10 + i * 237 - (i === 2 ? -30 : 26), 174, 8 + i * 237 + (i === 2 ? 30 : 0), 174); });
+    s += t(10 + 237 + 130, 216, 'engineers configure each layer’s registers directly', 'sm mid');
+    el.innerHTML = svg(W, H, s, 'Compiler mode versus non-compiler mode');
+  };
+
+  // ============================================================== Ch 18: the zoo
+  F.zoo = function (el) {
+    var Z = [
+      ['vn', 'von Neumann CPU', 60, 60, 'k1'], ['harv', 'Harvard / DSP', 120, 92, 'k1'], ['simd', 'SIMD / vector', 170, 120, 'k1'], ['vliw', 'VLIW', 200, 150, 'k1'],
+      ['simt', 'GPU (SIMT)', 240, 120, 'k4'], ['sys', 'Systolic array', 360, 210, 'k4'], ['df', 'Spatial dataflow', 300, 250, 'k6'], ['cgra', 'CGRA', 220, 200, 'k6'],
+      ['pim', 'Near / in-memory', 420, 260, 'k2'], ['cim', 'Analog compute-in-memory', 520, 300, 'k2'], ['neuro', 'Neuromorphic', 470, 330, 'k5'], ['opt', 'Photonic', 560, 340, 'k5'], ['ws', 'Wafer-scale', 380, 290, 'k6'], ['fixed', 'Hardwired ASIC', 600, 250, 'k3']
+    ];
+    var W = 700, H = 380, s = '';
+    s += arrow(40, 360, 680, 360) + arrow(40, 360, 40, 20);
+    s += t(680, 376, 'efficiency for ML (ops/J) →', 'sm end') + '<text x="16" y="200" class="sm" transform="rotate(-90 16 200)">← flexibility</text>';
+    Z.forEach(function (z) { var x = z[2] + 40, y = 380 - z[3]; s += '<g class="hot" data-k="' + z[0] + '"><rect x="' + (x - 4) + '" y="' + (y - 13) + '" width="' + (z[1].length * 6.6 + 16) + '" height="20" rx="10" class="' + z[4] + '"/>' + t(x + 4, y + 1, z[1], 'ui sm') + '</g>'; });
+    el.innerHTML = svg(W, H, s, 'A map of compute architectures');
+    hot(el, {
+      vn: '<b>von Neumann.</b> One memory for instructions and data, a CPU that fetches an instruction, fetches operands, computes, writes back. Flexible; every operand crosses the memory bus — the “von Neumann bottleneck”.',
+      harv: '<b>Harvard.</b> Separate instruction and data memories (and buses) so fetch and load happen together. Classic in DSPs and microcontrollers.',
+      simd: '<b>SIMD / vector.</b> One instruction operates on many lanes (NEON, AVX-512, RISC-V V). Amortizes instruction fetch over 4–64 operations.',
+      vliw: '<b>VLIW.</b> The compiler packs several independent operations into one very long instruction; the hardware issues them together with no dynamic scheduling. Common in DSPs and some NPUs.',
+      simt: '<b>SIMT (GPU).</b> Thousands of threads in warps of 32, each warp executing one instruction; huge register files and caches keep them fed. Tensor cores add systolic-like matrix units inside.',
+      sys: '<b>Systolic array.</b> A grid of PEs where data pulses neighbour-to-neighbour each cycle; each operand fetched from SRAM is reused across a whole row or column. Google’s TPU is the best-known example.',
+      df: '<b>Spatial dataflow.</b> The network is laid out across the chip: each layer (or part) gets its own PEs and its weights stay put; activations stream from layer to layer without round-tripping to DRAM. Execution is triggered by data arriving, not by a program counter.',
+      cgra: '<b>CGRA.</b> Coarse-grained reconfigurable array: a grid of ALUs and switches whose configuration changes per kernel, between an FPGA’s bit-level flexibility and an ASIC’s fixed datapath.',
+      pim: '<b>Near-/in-memory processing.</b> Put simple compute inside DRAM or HBM (e.g. Samsung HBM-PIM, UPMEM) so bandwidth-bound operations never leave the memory.',
+      cim: '<b>Analog compute-in-memory.</b> Store weights as conductances in an array; apply inputs as voltages; Ohm’s and Kirchhoff’s laws compute the dot product as a current. Very efficient, noisy, and needs ADCs.',
+      neuro: '<b>Neuromorphic.</b> Event-driven spiking neurons and synapses (Intel Loihi, IBM TrueNorth): compute only when a spike arrives.',
+      opt: '<b>Photonic.</b> Matrix multiplies done with interfering light; optical interconnect is the nearer-term use.',
+      ws: '<b>Wafer-scale.</b> One accelerator per wafer (Cerebras) — hundreds of thousands of cores and tens of GB of SRAM on a single piece of silicon, a dataflow machine at extreme scale.',
+      fixed: '<b>Hardwired ASIC.</b> One model family baked into silicon (e.g. a transformer-only chip): the most efficient and the least flexible point on the map.'
+    }, 'Placement is qualitative. Click a bubble for one paragraph on each idea.');
+  };
+
+  // ============================================================== Ch 18: systolic animation
+  F.systolic = function (el) {
+    el.innerHTML = '<div class="fig-ctl"><button type="button" class="lb sy-step">step ▶</button><button type="button" class="lb sy-play">play</button><button type="button" class="lb sy-reset">reset</button><b class="sy-c"></b></div><div class="sy-svg"></div>';
+    var N = 3, tcy = 0, timer = null, out = el.querySelector('.sy-svg'), cnt = el.querySelector('.sy-c');
+    var A = [[1, 2, 3], [4, 5, 6], [7, 8, 9]], Wt = [[1, 0, 2], [0, 1, 1], [1, 1, 0]];
+    function draw() {
+      var W = 560, H = 300, s = '', cs = 64;
+      s += t(10, 18, 'weight-stationary 3×3: W stays in the PEs; rows of X enter skewed from the left; partial sums flow down', 'sm');
+      var res = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+      for (var i = 0; i < N; i++) for (var j = 0; j < N; j++) {
+        var x = 150 + j * (cs + 14), y = 40 + i * (cs + 14);
+        s += r(x, y, cs, cs, 'k4', 6) + t(x + 6, y + 14, 'w=' + Wt[i][j], 'sm');
+        // input row r reaches PE(i,j) at cycle r + i + j; it carries A[r][i]
+        for (var rr = 0; rr < N; rr++) if (tcy === rr + i + j + 1) s += '<circle cx="' + (x + cs / 2) + '" cy="' + (y + cs / 2 + 4) + '" r="16" class="acb"/>' + t(x + cs / 2, y + cs / 2 + 8, String(A[rr][i]), 'h mid');
+      }
+      for (var r2 = 0; r2 < N; r2++) for (var c = 0; c < N; c++) for (var k = 0; k < N; k++) if (r2 + k + c + 1 <= tcy) res[r2][c] += A[r2][k] * Wt[k][c];
+      for (var q = 0; q < N; q++) { var px = 150 + q * (cs + 14) + cs / 2; s += t(px, 290, 'y[:,' + q + ']', 'sm mid'); }
+      s += t(10, 60, 'inputs enter', 'sm') + t(10, 74, 'one column', 'sm') + t(10, 88, 'later per row', 'sm');
+      s += t(400, 60, 'outputs so far (Y = X·W)', 'sm');
+      res.forEach(function (row, i2) { s += t(400, 80 + i2 * 18, '[' + row.join(', ') + ']', 'ui'); });
+      s += t(400, 150, tcy >= 3 * N - 2 ? 'Y = X·W complete' : 'cycle ' + tcy, 'acc');
+      out.innerHTML = svg(W, H, s, 'Systolic array animation');
+      cnt.textContent = 'cycle ' + tcy + ' · ' + (tcy >= 3 * N - 2 ? 'done: 9 outputs, 27 MACs in 3N−2 = 7 cycles' : 'wavefront moving');
+    }
+    function step() { tcy = tcy >= 3 * N ? 0 : tcy + 1; draw(); }
+    el.querySelector('.sy-step').addEventListener('click', function () { step(); });
+    el.querySelector('.sy-reset').addEventListener('click', function () { tcy = 0; draw(); });
+    el.querySelector('.sy-play').addEventListener('click', function (e) {
+      if (timer) { clearInterval(timer); timer = null; e.target.textContent = 'play'; return; }
+      e.target.textContent = 'pause'; timer = setInterval(step, 900);
+    });
+    draw();
+  };
+
+  // ============================================================== Ch 19: the co-design loop
+  F.loop = function (el) {
+    var W = 640, H = 300, s = '';
+    var N = [['q', 'Quantizer choice', 'bits · granularity · rounding', 320, 40, 'k6'], ['fx', 'Bit-accurate model', 'accuracy at this config', 540, 150, 'k6'], ['rtl', 'RTL cost estimate', 'gates · SRAM · cycles', 320, 260, 'k4'], ['ppa', 'PPA + accuracy', 'is it worth it?', 100, 150, 'k3']];
+    N.forEach(function (n) { s += box(n[3] - 90, n[4] - 26, 180, 52, n[1], n[2], n[5], n[0]); });
+    s += p('M410 52 C 500 60, 540 90, 540 122', 'ac') + p('M540 178 C 540 230, 480 260, 412 260', 'ac') + p('M228 260 C 160 260, 100 230, 100 178', 'ac') + p('M100 122 C 100 80, 160 50, 228 46', 'ac');
+    s += t(320, 160, 'co-design loop', 'lg mid acc');
+    el.innerHTML = svg(W, H, s, 'The quantizer–hardware co-design loop');
+    hot(el, {
+      q: '<b>Quantizer choice.</b> Per-tensor vs per-channel scales, symmetric vs asymmetric, power-of-two scales, INT8 vs INT4 vs FP8, rounding mode, how non-linear functions are approximated.',
+      fx: '<b>Bit-accurate model.</b> Run the candidate scheme as integer arithmetic on real data: does accuracy hold?',
+      rtl: '<b>RTL cost.</b> Each choice has a price: per-channel scales need a scale SRAM and a multiplier per output channel; asymmetric weights add zero-point correction terms; FP8 needs exponent alignment logic.',
+      ppa: '<b>Decide.</b> Weigh area, power and throughput against accuracy, and either freeze the spec or go around again.'
+    }, 'Click a node.');
+  };
+
+  // ============================================================== waveforms
+  function drawWave(el) {
+    var spec; try { spec = JSON.parse(el.getAttribute('data-wave')); } catch (e) { el.textContent = 'bad waveform spec'; return; }
+    var sig = spec.signal || [], cw = spec.cw || 36, rh = 30, nameW = spec.nameW || 92, n = 0;
+    sig.forEach(function (q) { n = Math.max(n, (q.wave || '').length); });
+    var W = nameW + n * cw + 10, H = sig.length * rh + 16 + (spec.marks ? 18 : 0), s = '', id = 'wvhatch';
+    s += '<defs><pattern id="' + id + '" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--sunk)"/><line x1="0" y1="0" x2="0" y2="6" stroke="var(--rule-2)" stroke-width="2"/></pattern></defs>';
+    for (var g = 0; g <= n; g++) s += '<line class="grid" x1="' + (nameW + g * cw) + '" y1="4" x2="' + (nameW + g * cw) + '" y2="' + (sig.length * rh + 6) + '"/>';
+    sig.forEach(function (q, i) {
+      var y0 = 8 + i * rh, hi = y0 + 4, lo = y0 + rh - 10, mid = (hi + lo) / 2, w = q.wave || '', data = q.data || [], di = 0;
+      s += '<text class="nm" x="' + (nameW - 8) + '" y="' + (mid + 4) + '" text-anchor="end">' + esc(q.name || '') + '</text>';
+      if (/^[pn]/.test(w)) {
+        var d = '', pos = w[0] === 'p';
+        for (var c = 0; c < w.length; c++) { var x = nameW + c * cw; d += (c ? ' L' : 'M') + x + ' ' + (pos ? lo : hi) + ' L' + x + ' ' + (pos ? hi : lo) + ' L' + (x + cw / 2) + ' ' + (pos ? hi : lo) + ' L' + (x + cw / 2) + ' ' + (pos ? lo : hi) + ' L' + (x + cw) + ' ' + (pos ? lo : hi); }
+        s += '<path class="clk" d="' + d + '"/>'; return;
+      }
+      // segment the wave into runs
+      var runs = [], cur = null;
+      for (var k = 0; k < w.length; k++) { var ch = w[k]; if (ch === '.' && cur) cur.len++; else { cur = { ch: ch, start: k, len: 1 }; runs.push(cur); } }
+      var prevY = null;
+      runs.forEach(function (ru) {
+        var x0 = nameW + ru.start * cw, x1 = x0 + ru.len * cw;
+        if (ru.ch === '0' || ru.ch === '1') {
+          var yy = ru.ch === '1' ? hi : lo;
+          s += '<path class="sig" d="M' + x0 + ' ' + (prevY === null ? yy : prevY) + ' L' + (x0 + 2) + ' ' + yy + ' L' + x1 + ' ' + yy + '"/>'; prevY = yy;
+        } else if (ru.ch === 'x') {
+          s += '<path class="xx" d="M' + x0 + ' ' + mid + ' L' + (x0 + 4) + ' ' + hi + ' L' + (x1 - 4) + ' ' + hi + ' L' + x1 + ' ' + mid + ' L' + (x1 - 4) + ' ' + lo + ' L' + (x0 + 4) + ' ' + lo + 'Z"/>'; prevY = null;
+        } else if (ru.ch === 'z') {
+          s += '<path class="sig" d="M' + x0 + ' ' + mid + ' L' + x1 + ' ' + mid + '" style="stroke-dasharray:3 3"/>'; prevY = mid;
+        } else {
+          var hl = ru.ch === '3' || ru.ch === '4' ? ' hl' : '';
+          s += '<path class="bus' + hl + '" d="M' + x0 + ' ' + mid + ' L' + (x0 + 4) + ' ' + hi + ' L' + (x1 - 4) + ' ' + hi + ' L' + x1 + ' ' + mid + ' L' + (x1 - 4) + ' ' + lo + ' L' + (x0 + 4) + ' ' + lo + 'Z"/>';
+          var lab = data[di++]; if (lab != null) s += '<text x="' + ((x0 + x1) / 2) + '" y="' + (mid + 4) + '" text-anchor="middle">' + esc(lab) + '</text>';
+          prevY = null;
+        }
+      });
+    });
+    (spec.marks || []).forEach(function (m) { var x = nameW + m.at * cw; s += '<line class="mk" x1="' + x + '" y1="4" x2="' + x + '" y2="' + (sig.length * rh + 8) + '"/><text class="mkt" x="' + (x + 3) + '" y="' + (sig.length * rh + 22) + '">' + esc(m.t) + '</text>'; });
+    el.innerHTML = '<svg class="wv" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" role="img" aria-label="Timing diagram">' + s + '</svg>';
+  }
+
+  // ============================================================== boot
+  function boot() {
+    document.querySelectorAll('.fig[data-fig]').forEach(function (el) {
+      var f = F[el.getAttribute('data-fig')];
+      if (f) { try { f(el); } catch (e) { el.textContent = 'Figure failed to draw: ' + e.message; } }
+    });
+    document.querySelectorAll('.wave[data-wave]').forEach(drawWave);
+  }
+  window.HWFigs = F;
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();

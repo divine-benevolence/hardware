@@ -1,0 +1,5 @@
+---
+layout: null
+permalink: /assets/data/phrasebook.json
+---
+{"edition": {{ site.edition | jsonify }}, "terms": {{ site.data.phrasebook.terms | jsonify }}}
