@@ -154,14 +154,13 @@ hr { border: 0; height: 1px; background: var(--rule); margin: 2.5rem 0; }
 .search-btn kbd { margin-left: .4rem; }
 
 /* the paint-palette appearance button */
-.prefs-btn { border: 1px solid var(--rule); border-radius: 999px; padding: 0 .7rem 0 .55rem; font-size: .8rem; color: var(--ink-2); }
+.prefs-btn { width: 2.1rem; padding: 0; border: 1px solid var(--rule); border-radius: 50%; color: var(--ink-2); }   /* icon only: no text label */
 .palette-ic, .pf-head svg { overflow: visible; }
 .pi-body { fill: none; stroke: currentColor; stroke-width: 1.55; stroke-linejoin: round; }
 .pi-d1 { fill: var(--acc); } .pi-d2 { fill: var(--c4); } .pi-d3 { fill: var(--c2); } .pi-d4 { fill: var(--c1); }
 .palette-ic { transition: transform .45s var(--ease); transform-origin: 50% 55%; }
 .prefs-btn:hover .palette-ic { transform: rotate(-14deg) scale(1.06); }
 .prefs-btn[aria-expanded="true"] .palette-ic { transform: rotate(-24deg) scale(1.08); }
-.pb-t { letter-spacing: .005em; }
 
 /* reading progress as a clock: 16 cycles, each one lit when read */
 .clkprog { position: absolute; left: 0; right: 0; bottom: -1px; height: 6px; pointer-events: none; overflow: hidden; }
@@ -706,8 +705,6 @@ details.check > p:last-child { padding-bottom: .8rem; }
   .home-hero { grid-template-columns: 1fr; gap: 1.6rem; }
   .ways { grid-template-columns: 1fr; }
   .lab-grid { grid-template-columns: 1fr; }
-  .pb-t { display: none; }
-  .prefs-btn { padding: 0 .45rem; border-radius: 8px; }
 }
 @media (max-width: 640px) {
   .page { padding-left: 1rem; padding-right: 1rem; padding-top: calc(var(--bar-h) + 1.8rem); }
