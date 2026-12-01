@@ -1,0 +1,66 @@
+# Hardware Engineering — A Field Guide for ML Engineers
+
+> Chip design, translated for people who train and quantize models. Verilog and RTL, HLS and generators, FPGAs, gate count and SRAM, MAC arrays and line buffers, PPA and die cost, fixed-point bit-exactness, the four-model verification ladder, simulators and emulators, SoC/SiP/CoWoS, compiler mode, and the architectures beyond von Neumann — with live labs and a phrasebook. Edition of December 2026.
+
+A chaptered guide that translates chip-design practice for ML engineers who work with ASIC teams. Every chapter has runnable code whose printed output is real (Icarus Verilog, Verilator, Yosys, Python), a references table, and check-yourself questions. Edition: December 2026.
+
+## Chapters
+
+
+### I · Orientation
+
+- [U01 · The Room: Who Builds a Chip](https://divine-benevolence.github.io/hardware/01_the_room.html): Who sits in an ML-ASIC design review, what each team owns, the milestones from spec to silicon, a map that places every piece of chip jargon on one of seven layers, and the four things the hardware team needs from the ML team.
+- [U02 · The Abstraction Ladder](https://divine-benevolence.github.io/hardware/02_abstraction_ladder.html): Seven representations of the same chip — FP32 model, quantized model, fixed-point C model, SystemC/TLM, RTL, gate netlist, layout — what time and numbers mean at each, how fast each runs, and a real two-bit adder taken from RTL to a netlist with Yosys.
+
+### II · Describing Hardware
+
+- [U03 · Verilog & RTL for ML Engineers](https://divine-benevolence.github.io/hardware/03_verilog_and_rtl.html): What register-transfer level means, how to read Verilog as a Python person, a multiply-accumulate unit simulated cycle by cycle with Icarus Verilog, blocking versus non-blocking assignment, combinational versus sequential logic, what is synthesizable, and how SystemVerilog and VHDL differ.
+- [U04 · Clocks, Registers & Pipelines](https://divine-benevolence.github.io/hardware/04_clocks_registers_pipelines.html): Why chips are synchronous, what a flip-flop does, setup and hold, the critical path that sets the maximum clock, how pipelining trades latency and flip-flops for frequency — simulated in Verilog and computed — plus clock domains, clock gating and the other meaning of ‘register’.
+- [U05 · Three Ways to Write RTL](https://divine-benevolence.github.io/hardware/05_hand_hls_generators.html): Manual RTL design, high-level synthesis (C-to-RTL) with pragmas and bit-accurate datatypes, and hardware generators and compilers that emit RTL — with a working Python generator whose Verilog is simulated, and a table for choosing between the three.
+- [U06 · FPGAs: Hardware You Can Rewire](https://divine-benevolence.github.io/hardware/06_fpgas.html): What is inside an FPGA — lookup tables, flip-flops, DSP slices, block RAM and routing — why a LUT is a tiny memory, the same INT8 MAC mapped by Yosys to an iCE40 and to a Xilinx 7-series part with and without DSP slices, the FPGA–ASIC gap, and the three jobs FPGAs do in an ML chip project.
+
+### III · The Physical Budget
+
+- [U07 · Gate Count & Area](https://divine-benevolence.github.io/hardware/07_gate_count_and_area.html): What a gate equivalent is, how synthesis turns RTL into a gate count, why multipliers grow with bits² while adders and registers grow with bits — measured with Yosys on generic gates and on the open Nangate 45 nm library — how gate count becomes mm² at 45 nm to 3 nm, integer versus floating-point MAC area, and what gate count leaves out.
+- [U08 · Memory on the Die](https://divine-benevolence.github.io/hardware/08_memory_on_the_die.html): What is on the die and what is not: compute, registers and SRAM are; DRAM, HBM and flash are not. Flip-flops versus SRAM per bit — measured with Yosys — SRAM macros and memory compilers, register-file ports, boot ROM, OTP and eFuse, the energy of each access, and how much die a megabyte costs.
+- [U09 · Anatomy of an ML Accelerator](https://divine-benevolence.github.io/hardware/09_accelerator_anatomy.html): The blocks of an NPU and how a tile travels through them: DMA, weight and activation buffers, the MAC array and its shape, weight-, output- and row-stationary dataflows, line buffers for streaming convolution (simulated and checked), accumulators, the post-processing unit and double buffering.
+- [U10 · PPA & Die Economics](https://divine-benevolence.github.io/hardware/10_ppa_and_die_economics.html): The three numbers every hardware decision trades: power (dynamic, leakage, energy per operation), performance (peak TOPS, utilization, memory-boundedness) and area (mm², dies per wafer, yield, cost per good die). Computed examples: die cost at 5 nm from 100 to 800 mm², where the energy of an inference goes for a CNN and an LLM, and a PPA comparison of INT8 versus INT4 weights.
+
+### IV · Bit-Exactness
+
+- [U11 · Fixed-Point the Way Silicon Does It](https://divine-benevolence.github.io/hardware/11_fixed_point.html): Q formats, five rounding modes and what each costs in gates, wrap versus saturate, how wide the accumulator must be, requantization as an integer multiply and rounding shift (gemmlowp semantics, implemented and checked against the float formula), zero-point correction terms, per-channel scales and a note on hardware floats.
+- [U12 · The Four Models](https://divine-benevolence.github.io/hardware/12_the_four_models.html): The verification ladder every ML-ASIC team builds: the FP32 reference, the quantized model, the bit-accurate fixed-point kernel and the RTL — what each is for, what tolerance each comparison has, a complete run with a real Verilog MAC-and-requantizer simulated against a Python fixed-point kernel, and a catalogue of where mismatches come from.
+- [U13 · Comparing Models & Random Tensors](https://divine-benevolence.github.io/hardware/13_comparing_models.html): How the four models are compared in practice: model-level versus layer-level, isolated versus propagated error, RRMSE, SQNR, cosine and max-error metrics and how each misleads, why outputs must be dequantized at the kernel boundary, random tensors from six distributions, and the ‘uniform in, Gaussian out’ check — with a buggy accumulator caught by it.
+
+### V · Proving It Works
+
+- [U14 · Simulators, Emulators & Prototypes](https://divine-benevolence.github.io/hardware/14_simulators_and_emulators.html): Every way to run hardware before it exists: event-driven RTL simulators, Verilator’s compiled C++ models (built and run here), SystemC/TLM virtual platforms, hardware emulators such as Palladium and ZeBu, FPGA prototypes such as HAPS, and gate-level simulation — how fast each is, what it shows you, and which job each one does.
+- [U15 · Verification for ML Accelerators](https://divine-benevolence.github.io/hardware/15_verification.html): Why verification is the largest front-end team, the anatomy of a self-checking testbench, a runnable cocotb test that checks RTL against a Python model, functional coverage measured for random versus constrained-random versus directed stimulus, assertions and formal proof (including C-to-RTL equivalence), UVM in one page, regression sign-off and silicon bring-up.
+
+### VI · From Die to System
+
+- [U16 · SoC, SiP, Chiplets & CoWoS](https://divine-benevolence.github.io/hardware/16_soc_sip_cowos.html): From one die to a system: what a system-on-chip contains (and what ‘AP’ means), system-in-package, why chiplets exist, 2.5D interposers and TSMC’s CoWoS-S/R/L, HBM stacks and their bandwidth, 3D stacking, UCIe die-to-die links — with computed chiplet economics, HBM bandwidth, and a package builder.
+- [U17 · Compiler Mode vs Non-Compiler Mode](https://divine-benevolence.github.io/hardware/17_compiler_modes.html): Two ways to run a network on an NPU: compiler mode, where a graph compiler partitions, tiles, schedules, allocates memory and emits a command stream, and non-compiler mode, where firmware programs each layer’s registers by hand or a fixed pipeline runs one network — with a toy compiler that emits descriptors, the equivalent hand-written register table, and what each mode demands from hardware and from the ML team.
+
+### VII · Architecture & Co-design
+
+- [U18 · Beyond von Neumann: The Zoo](https://divine-benevolence.github.io/hardware/18_architecture_zoo.html): The answer to ‘von Neumann and dataflow — what else is there?’: Harvard, SIMD/vector, VLIW, SIMT GPUs, systolic arrays, spatial dataflow, CGRAs, wafer-scale, processing-in-memory, analog compute-in-memory, neuromorphic, photonic and hardwired designs — organized by what moves, with a cycle-accurate systolic array checked against NumPy and an energy model of CPU versus NPU versus dataflow by batch size.
+- [U19 · Co-Design: Your Quantizer Is a Spec](https://divine-benevolence.github.io/hardware/19_codesign.html): How each knob of a quantization framework — bit-width, granularity, symmetry, scale format, rounding, non-linear approximations, block-scaled formats — becomes RTL with a price in gates, SRAM and cycles; a computed accuracy-versus-cost table for those knobs, a SiLU lookup-table study, the co-design loop, and a checklist for the design review.
+
+## Instruments
+
+- [The Phrasebook](https://divine-benevolence.github.io/hardware/phrasebook.html): Every term you hear in an ML-chip design review — as it sounds in the meeting, what it means, and the nearest idea from machine learning — with a link to the chapter that explains it. Searchable and filterable.
+- [The Bench (labs)](https://divine-benevolence.github.io/hardware/labs.html): All sixteen live labs in one place: gates and LUTs, pipelines, MAC area, SRAM, line buffers, die cost and wafer maps, fixed point and requantization, the four-model ladder, random tensors, layer-versus-model error, simulation speed, packaging, tiling and architecture energy.
+- [Sources & Further Reading](https://divine-benevolence.github.io/hardware/sources.html): The last page of the guide, always: every GitHub repository and open-source tool, book, paper, standard, vendor document and article used to write this site, grouped by kind — plus where to go next to keep learning hardware engineering.
+
+## Data
+
+- [Phrasebook as JSON](https://divine-benevolence.github.io/hardware/assets/data/phrasebook.json): 129 terms with category, example sentence, meaning, ML analogy and chapter.
+- [Search index](https://divine-benevolence.github.io/hardware/assets/data/search.json): pages, sections, terms and labs.
+
+## How to use this guide as an agent
+
+1. To decode a term heard in a hardware meeting, look it up in phrasebook.json and follow its chapter link.
+2. For numerics questions (bit-exactness, rounding, requantization, layer-level comparison), read chapters 11–13.
+3. For cost questions (gate count, SRAM, die cost, PPA), read chapters 7–10.
+4. Every source used is listed on the final page, Sources & Further Reading.

@@ -1,0 +1,17 @@
+# The Bench. `ch` is the chapter file (without .md) that hosts the lab.
+- { name: gates,      ch: 03_verilog_and_rtl,              title: "A full adder, gate by gate",            desc: "Toggle three inputs and watch five gates add them." }
+- { name: pipeline,   ch: 04_clocks_registers_pipelines,  title: "Pipeline a datapath",                   desc: "Cut combinational logic into stages; see f_max, latency and flip-flop cost." }
+- { name: lut,        ch: 06_fpgas,                        title: "A LUT is a 16-bit memory",              desc: "Program a 4-input lookup table with any function." }
+- { name: macarea,    ch: 07_gate_count_and_area,          title: "MAC area and gate count",               desc: "Bits² multipliers, linear adders, and what an array costs in mm²." }
+- { name: sramarea,   ch: 08_memory_on_the_die,            title: "How much die does SRAM take?",          desc: "Bitcells, array efficiency and SRAM vs MAC area." }
+- { name: linebuf,    ch: 09_accelerator_anatomy,          title: "Line buffer for a streaming convolution", desc: "Animate a K×K window over a raster stream; size the buffer." }
+- { name: diecost,    ch: 10_ppa_and_die_economics,        title: "Die cost and the wafer map",            desc: "Dies per wafer, yield models and why 2× area costs more than 2×." }
+- { name: fixedpt,    ch: 11_fixed_point,                  title: "Fixed-point explorer",                  desc: "Q formats, five rounding modes, saturation versus wrap." }
+- { name: requant,    ch: 11_fixed_point,                  title: "Requantization in integers",            desc: "A float scale becomes m₀ and a shift; count the 1-LSB disagreements." }
+- { name: ladder,     ch: 12_the_four_models,              title: "The four-model ladder",                 desc: "Inject an RTL difference; see which comparison catches it." }
+- { name: randtensor, ch: 13_comparing_models,             title: "Random tensors: uniform in, Gaussian out", desc: "Six distributions, the central limit theorem and accumulator sizing." }
+- { name: chain,      ch: 13_comparing_models,             title: "Layer-level vs model-level",            desc: "Isolated versus propagated error through a chain of layers." }
+- { name: simspeed,   ch: 14_simulators_and_emulators,     title: "How long will it take to simulate?",    desc: "Workload cycles on simulators, emulators, FPGAs and silicon." }
+- { name: package,    ch: 16_soc_sip_cowos,                title: "Package builder",                       desc: "Dies plus HBM stacks: how many reticles of interposer?" }
+- { name: tiling,     ch: 17_compiler_modes,               title: "Tiling a matmul into SRAM",             desc: "The decision a compiler makes for every layer." }
+- { name: arch,       ch: 18_architecture_zoo,             title: "Where the energy goes",                 desc: "von Neumann vs NPU vs spatial dataflow, by batch size." }
