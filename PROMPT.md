@@ -72,7 +72,7 @@ No inline `style=""` in content. Raw HTML blocks must not contain blank lines. U
 
 ## Design system — “Floorplan”
 
-- **Themes:** sepia (default), light, dark, blueprint (cyanotype with a drafting grid). Seven accents (copper default).
+- **Themes:** eight — sepia (default), light, dark, blueprint (cyanotype with a drafting grid), phosphor (green CRT with scanlines), amber (warm terminal), solder (PCB green with gold pads) and neon (synthwave glow). Background effects come from `--bgfx`. Seven fixed accents plus **Auto** (the default), which takes the theme’s own signature accent (`--theme-acc-d`).
   Eight code themes. Three text sizes; serif or sans prose. Stored in `localStorage['hw-prefs']`.
 - **The appearance menu opens from an icon-only paint-palette button** (no text label) whose four paint dots take the current accent and palette.
 - **Type:** Source Serif 4 (prose), IBM Plex Sans (headings, UI), IBM Plex Mono (code, labels).
