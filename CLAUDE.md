@@ -11,8 +11,7 @@ Instructions for any assistant (or person) editing this repository. Read PROMPT.
    `tools/check_site.py` fails if `sources` is not the last navigation entry.
    The owner wants this for every guide site they build: when creating a new site, give it a final
    “Sources & Further Reading” page built the same way.
-2. **The appearance/theme selector is a paint-palette icon** (with “Appearance” beside it on wide screens),
-   never “Aa”. It lives in `_layouts/default.html` (`#prefsOpen`, class `palette-ic`).
+2. **The appearance/theme selector is a paint-palette icon, icon only** — no text label beside it, and never “Aa”. It lives in `_layouts/default.html` (`#prefsOpen`, class `palette-ic`).
 3. Be creative and visual: every chapter has an “Overheard in the design review” quote with tappable jargon,
    at least one figure plate, an “ML brain” callout, and — where it helps — a live lab.
 
