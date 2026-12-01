@@ -1,0 +1,31 @@
+# Companion guides by the same author. A chapter lists the ones it relates to in front matter:
+#   related:
+#     - { id: chips-flow, why: "One sentence on what the reader will find there." }
+chips:            { name: "Chips 101",                   url: "https://divine-benevolence.github.io/chips/", site: true, about: "Transistors to accelerators, memory, interconnects and number formats" }
+chips-flow:       { name: "Chips · The Design Flow",      url: "https://divine-benevolence.github.io/chips/31_chip_design_flow.html", site: true, about: "RTL → synthesis → place and route → sign-off → tape-out, stage by stage" }
+chips-verif:      { name: "Chips · Verification",         url: "https://divine-benevolence.github.io/chips/32_chip_verification_and_validation.html", site: true, about: "Testbenches, SVA, coverage, UVM, formal and emulation in depth" }
+chips-asic:       { name: "Chips · ASICs",                url: "https://divine-benevolence.github.io/chips/21_asics.html", site: true, about: "NRE, volume break-even and the AI-ASIC landscape" }
+chips-fpga:       { name: "Chips · FPGAs",                url: "https://divine-benevolence.github.io/chips/20_fpgas.html", site: true, about: "FPGA architecture and where FPGAs win" }
+chips-soc:        { name: "Chips · SoCs",                 url: "https://divine-benevolence.github.io/chips/22_socs.html", site: true, about: "Systems-on-chip, from phones to cars" }
+chips-pack:       { name: "Chips · Packaging",            url: "https://divine-benevolence.github.io/chips/appendix_e_packaging.html", site: true, about: "2.5D interposers, HBM, hybrid bonding, chiplets and UCIe" }
+chips-mem:        { name: "Chips · Memory Types",         url: "https://divine-benevolence.github.io/chips/09_memory_types.html", site: true, about: "SRAM, DRAM, HBM and flash compared" }
+chips-tpu:        { name: "Chips · TPUs & Systolic Arrays", url: "https://divine-benevolence.github.io/chips/16_tpus_and_systolic_arrays.html", site: true, about: "How systolic arrays work, from TPU v1 onward" }
+chips-npu:        { name: "Chips · NPUs & Edge AI",       url: "https://divine-benevolence.github.io/chips/17_npus_and_edge_ai.html", site: true, about: "Edge accelerators and their constraints" }
+chips-quant:      { name: "Chips · Quantization, Hardware View", url: "https://divine-benevolence.github.io/chips/25_quantization_hardware_view.html", site: true, about: "Why low precision saves area, power and bandwidth" }
+chips-made:       { name: "Chips · How Chips Are Made",   url: "https://divine-benevolence.github.io/chips/appendix_a_how_chips_are_made.html", site: true, about: "Wafers, lithography, yield and binning" }
+chips-power:      { name: "Chips · Power & Thermals",     url: "https://divine-benevolence.github.io/chips/appendix_d_power_and_thermals.html", site: true, about: "Dynamic and leakage power, cooling, DVFS" }
+quantization:     { name: "Quantization — The Deep Guide", url: "https://divine-benevolence.github.io/quantization/", site: true, about: "Every quantization method from first principles" }
+quant-qdq:        { name: "Quantization · Hardware & the Q/DQ Contract", url: "https://divine-benevolence.github.io/quantization/01_hardware_and_the_qdq_contract.html", site: true, about: "What accelerators execute, and requantization" }
+quant-formula:    { name: "Quantization · The Formula, Derived", url: "https://divine-benevolence.github.io/quantization/03_the_quantization_formula.html", site: true, about: "Affine vs symmetric, rounding, integer-only inference" }
+quant-gran:       { name: "Quantization · Granularity",   url: "https://divine-benevolence.github.io/quantization/04_granularity.html", site: true, about: "Per-tensor, per-channel, per-group and their costs" }
+quant-debug:      { name: "Quantization · Debugging Playbook", url: "https://divine-benevolence.github.io/quantization/47_debugging_playbook.html", site: true, about: "Finding the layer that breaks, systematically" }
+quant-eval:       { name: "Quantization · Evaluating Quantized Models", url: "https://divine-benevolence.github.io/quantization/48_evaluating_quantized_models.html", site: true, about: "Metrics, sample sizes and what to trust" }
+quant-hw:         { name: "Quantization · Hardware Matrix", url: "https://divine-benevolence.github.io/quantization/appendix_d_hardware_matrix.html", site: true, about: "Native precisions and accumulators per accelerator" }
+model-optimization: { name: "Model Optimization — The Field Atlas", url: "https://divine-benevolence.github.io/model-optimization/", site: true, about: "99 techniques for smaller, faster, cheaper networks" }
+mo-dataflow:      { name: "Model Optimization · Dataflow vs NPU", url: "https://divine-benevolence.github.io/model-optimization/19_dataflow_vs_npu.html", site: true, about: "How dataflow hardware changes optimization choices" }
+mo-graph:         { name: "Model Optimization · Graph Compilers", url: "https://divine-benevolence.github.io/model-optimization/18_graph_optimization.html", site: true, about: "Fusion, layout, tiling and lowering" }
+mo-formats:       { name: "Model Optimization · Number Formats", url: "https://divine-benevolence.github.io/model-optimization/02_number_formats.html", site: true, about: "INT, FP8, FP4 and block formats" }
+langmod-asic:     { name: "LM · ASICs & Accelerators",    url: "https://divine-benevolence.github.io/language-modelling/27_asics_and_accelerators.html", site: true, about: "TPUs, Trainium, Groq, Cerebras and other accelerators" }
+langmod-gpu:      { name: "LM · GPU Architecture",        url: "https://divine-benevolence.github.io/language-modelling/24_gpu_architecture.html", site: true, about: "SMs, tensor cores, memory hierarchy and the roofline" }
+vectorization:    { name: "Vectorization 101",           url: "https://divine-benevolence.github.io/vectorization/", site: true, about: "SIMD, vector ISAs and the architect's view" }
+metrics:          { name: "Metrics 101",                 url: "https://divine-benevolence.github.io/metrics/", site: true, about: "Tensor comparison and numerical debugging metrics" }
