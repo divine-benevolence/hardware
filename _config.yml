@@ -1,0 +1,89 @@
+title: "Hardware Engineering — A Field Guide for ML Engineers"
+short_title: "Hardware Engineering"
+description: "Chip design, translated for people who train and quantize models. Verilog and RTL, HLS and generators, FPGAs, gate count and SRAM, MAC arrays and line buffers, PPA and die cost, fixed-point bit-exactness, the four-model verification ladder, simulators and emulators, SoC/SiP/CoWoS, compiler mode, and the architectures beyond von Neumann — with live labs and a phrasebook. Edition of December 2026."
+baseurl: "/hardware"
+url: "https://divine-benevolence.github.io"
+repo: "https://github.com/divine-benevolence/hardware"
+updated: "December 2026"
+edition: "December 2026"
+
+markdown: kramdown
+highlighter: rouge
+
+kramdown:
+  input: GFM
+  hard_wrap: false
+  syntax_highlighter: rouge
+  syntax_highlighter_opts:
+    css_class: "highlight"
+    span:
+      line_numbers: false
+    block:
+      line_numbers: false
+
+plugins:
+  - jekyll-relative-links
+  - jekyll-readme-index
+
+readme_index:
+  enabled: true
+  with_frontmatter: true
+
+relative_links:
+  enabled: true
+  collections: false
+
+include:
+  - README.md
+
+exclude:
+  - tools/
+  - Gemfile
+  - Gemfile.lock
+  - vendor/
+  - .github/
+  - PROMPT.md
+  - CLAUDE.md
+  - node_modules/
+
+# Navigation. Entries with url "" are part headers. `n` is the chapter number (drawn as a
+# chip designator U01..U19); letters mark instruments. The LAST entry is always
+# "Sources & Further Reading" — see CLAUDE.md.
+navigation:
+  - { title: "Home", url: "/", n: "00" }
+  - { title: "I · Orientation", url: "" }
+  - { title: "The Room: Who Builds a Chip", url: "/01_the_room", n: "01" }
+  - { title: "The Abstraction Ladder", url: "/02_abstraction_ladder", n: "02" }
+  - { title: "II · Describing Hardware", url: "" }
+  - { title: "Verilog & RTL for ML Engineers", url: "/03_verilog_and_rtl", n: "03" }
+  - { title: "Clocks, Registers & Pipelines", url: "/04_clocks_registers_pipelines", n: "04" }
+  - { title: "Three Ways to Write RTL", url: "/05_hand_hls_generators", n: "05" }
+  - { title: "FPGAs: Hardware You Can Rewire", url: "/06_fpgas", n: "06" }
+  - { title: "III · The Physical Budget", url: "" }
+  - { title: "Gate Count & Area", url: "/07_gate_count_and_area", n: "07" }
+  - { title: "Memory on the Die", url: "/08_memory_on_the_die", n: "08" }
+  - { title: "Anatomy of an ML Accelerator", url: "/09_accelerator_anatomy", n: "09" }
+  - { title: "PPA & Die Economics", url: "/10_ppa_and_die_economics", n: "10" }
+  - { title: "IV · Bit-Exactness", url: "" }
+  - { title: "Fixed-Point the Way Silicon Does It", url: "/11_fixed_point", n: "11" }
+  - { title: "The Four Models", url: "/12_the_four_models", n: "12" }
+  - { title: "Comparing Models & Random Tensors", url: "/13_comparing_models", n: "13" }
+  - { title: "V · Proving It Works", url: "" }
+  - { title: "Simulators, Emulators & Prototypes", url: "/14_simulators_and_emulators", n: "14" }
+  - { title: "Verification for ML Accelerators", url: "/15_verification", n: "15" }
+  - { title: "VI · From Die to System", url: "" }
+  - { title: "SoC, SiP, Chiplets & CoWoS", url: "/16_soc_sip_cowos", n: "16" }
+  - { title: "Compiler Mode vs Non-Compiler Mode", url: "/17_compiler_modes", n: "17" }
+  - { title: "VII · Architecture & Co-design", url: "" }
+  - { title: "Beyond von Neumann: The Zoo", url: "/18_architecture_zoo", n: "18" }
+  - { title: "Co-Design: Your Quantizer Is a Spec", url: "/19_codesign", n: "19" }
+  - { title: "Instruments", url: "" }
+  - { title: "The Phrasebook", url: "/phrasebook", n: "P" }
+  - { title: "The Bench (labs)", url: "/labs", n: "L" }
+  - { title: "Sources & Further Reading", url: "/sources", n: "R" }
+
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: "default"
