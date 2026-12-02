@@ -49,7 +49,8 @@
 
   // ---------------------------------------------------------------- Ch 3: full adder
   LABS.gates = function (el) {
-    var o = frame(el, 'A full adder, gate by gate', 'Toggle the three inputs. Lit wires carry a 1. This is what <code>assign {cout, s} = a + b + cin;</code> becomes after synthesis.');
+    var onPath = window.HW && window.HW.step != null;   // on a pathway step, use only words introduced so far
+    var o = frame(el, 'A full adder, gate by gate', onPath ? 'Toggle the three inputs. Lit wires carry a 1. Five gates add three bits — a, b and the carry from the column to the right — into a sum bit and a carry for the next column.' : 'Toggle the three inputs. Lit wires carry a 1. This is what <code>assign {cout, s} = a + b + cin;</code> becomes after synthesis.');
     var st = { a: 1, b: 0, c: 1 };
     o.ctl.innerHTML = '<div class="chips-row"><button class="lb" data-b="a">a</button><button class="lb" data-b="b">b</button><button class="lb" data-b="c">cin</button></div>';
     o.ctl.addEventListener('click', function (e) { var k = e.target.getAttribute('data-b'); if (!k) return; st[k] ^= 1; o.run(); });
@@ -67,7 +68,7 @@
       h += '<path d="M184 127 H340 V130 H360 M324 177 H340 V150 H360" class="' + w(a1 || a2) + '"/>' + g(360, 122, 'OR', co) + '<path d="M414 139 H420" class="' + w(co) + '"/>' + tx(428, 144, 'cout = ' + co, 'lg');
       o.vis.innerHTML = svgW(560, 210, h);
       o.readout([['a + b + cin', String(st.a + st.b + st.c)], ['binary {cout,s}', '' + co + s, 'hl'], ['gates', '5'], ['≈ transistors', '~28']]);
-      o.say('Five gates make one bit of addition. A 32-bit ripple-carry adder chains 32 of these; an INT8 multiplier needs about 56 of them plus 64 AND gates — that is where “gate count” comes from.');
+      o.say(onPath ? 'Five gates make one column of addition. An 8-bit adder chains 8 of these; an INT8 multiplier needs about 56 of them plus 64 AND gates.' : 'Five gates make one bit of addition. A 32-bit ripple-carry adder chains 32 of these; an INT8 multiplier needs about 56 of them plus 64 AND gates — that is where “gate count” comes from.');
     };
     o.run();
   };
@@ -392,6 +393,76 @@
       var wMB = L * D * D / 1048576;
       o.readout([['CPU / MAC', fmt(R[0].perMac, 1)], ['NPU / MAC', fmt(R[1].perMac, 1)], ['dataflow / MAC', fmt(R[2].perMac, 1), 'hl'], ['weights (INT8)', fmt(wMB, 1) + ' MiB', wMB > 200 ? 'bad' : '']]);
       o.say(B === 1 ? 'At batch 1 every weight is used once per fetch, so streaming weights from DRAM costs ~200× a MAC — the NPU is DRAM-bound. Dataflow machines pin weights on chip and pay almost nothing; the catch is that ' + fmt(wMB, 1) + ' MiB of weights must fit in on-chip SRAM, possibly across many chips.' : 'Batching reuses each fetched weight ' + B + ' times, so the NPU’s DRAM cost per MAC falls to ' + fmt(200 / B, 1) + '. The dataflow advantage shrinks as batch grows — one reason dataflow designs target low-latency, small-batch inference.');
+    };
+    o.run();
+  };
+
+  // ---------------------------------------------------------------- Pathway Step 3: binary numbers and an adder
+  LABS.binary = function (el) {
+    var o = frame(el, 'Binary numbers on an 8-bit adder', 'Click bits to flip them. The same eight wires read as an unsigned number (0 … 255) or, with the top bit counting as −128, a signed one (−128 … 127). The adder underneath does not know which one you mean.');
+    var st = { a: 100, b: 60 };
+    function row(key) {
+      var w = document.createElement('div'); w.className = 'cl';
+      w.innerHTML = '<span>' + key.toUpperCase() + '</span><div class="chips-row bits" data-k="' + key + '">' + [7, 6, 5, 4, 3, 2, 1, 0].map(function (i) { return '<button type="button" class="lb" data-i="' + i + '">0</button>'; }).join('') + '</div>';
+      w.addEventListener('click', function (e) { var i = e.target.getAttribute('data-i'); if (i == null) return; st[key] ^= (1 << +i); o.run(); });
+      o.ctl.appendChild(w);
+    }
+    row('a'); row('b');
+    var pre = document.createElement('div'); pre.className = 'chips-row';
+    pre.innerHTML = '<button type="button" class="lb" data-p="127,1">127 + 1</button><button type="button" class="lb" data-p="200,100">200 + 100</button><button type="button" class="lb" data-p="251,3">−5 + 3</button><button type="button" class="lb" data-p="128,128">−128 + −128</button>';
+    pre.addEventListener('click', function (e) { var v = e.target.getAttribute('data-p'); if (!v) return; v = v.split(','); st.a = +v[0]; st.b = +v[1]; o.run(); });
+    o.ctl.appendChild(pre);
+    o.run = function () {
+      ['a', 'b'].forEach(function (k) { o.ctl.querySelectorAll('[data-k="' + k + '"] [data-i]').forEach(function (b) { var v = (st[k] >> +b.getAttribute('data-i')) & 1; b.textContent = v; b.classList.toggle('on', !!v); }); });
+      var r = C.addBits(st.a, st.b, 8), h = '', cw = 52, x0 = 96;
+      var wts = [-128, 64, 32, 16, 8, 4, 2, 1];
+      h += tx(10, 22, 'weight', 'sm');
+      for (var i = 0; i < 8; i++) { var bit = 7 - i, x = x0 + i * cw; h += tx(x + cw / 2, 22, (i === 0 ? '128 / −128' : String(wts[i])), 'sm mid'); }
+      h += tx(10, 46, 'carry', 'sm') + tx(10, 72, 'A', 'h') + tx(10, 98, 'B', 'h') + tx(10, 132, 'A + B', 'h');
+      for (var j = 0; j < 8; j++) {
+        var bt = 7 - j, xx = x0 + j * cw, cin = r.carries[bt];
+        if (bt > 0 && cin) h += tx(xx + cw / 2, 46, '1', 'sm mid acc');
+        h += rc(xx + 8, 56, cw - 16, 22, (st.a >> bt) & 1 ? 'acb' : 'bx', 4) + tx(xx + cw / 2, 72, String((st.a >> bt) & 1), 'h mid');
+        h += rc(xx + 8, 82, cw - 16, 22, (st.b >> bt) & 1 ? 'acb' : 'bx', 4) + tx(xx + cw / 2, 98, String((st.b >> bt) & 1), 'h mid');
+        h += rc(xx + 8, 116, cw - 16, 24, (r.sum >> bt) & 1 ? 'k4' : 'bx', 4) + tx(xx + cw / 2, 133, String((r.sum >> bt) & 1), 'h mid');
+      }
+      h += '<path d="M' + x0 + ' 110 H' + (x0 + 8 * cw) + '" class="ln"/>';
+      h += tx(x0 - 8, 133, r.carryOut ? '1' : '', 'h end acc') + tx(10, 160, 'carry out of the top bit = ' + r.carryOut + '  (no wire to put it in: it is dropped)', 'sm');
+      o.vis.innerHTML = svgW(x0 + 8 * cw + 10, 170, h);
+      var sa = C.signedOf(st.a, 8), sb = C.signedOf(st.b, 8);
+      o.readout([['unsigned', st.a + ' + ' + st.b + ' → ' + r.sum, r.unsignedOverflow ? 'bad' : ''], ['signed', sa + ' + ' + sb + ' → ' + r.signed, r.signedOverflow ? 'bad' : 'hl'], ['true sum', String(st.a + st.b) + ' / ' + (sa + sb)], ['carry out', String(r.carryOut)]]);
+      o.say(r.signedOverflow ? 'Signed overflow: ' + sa + ' + ' + sb + ' = ' + (sa + sb) + ' does not fit in −128 … 127, so the result wraps around to ' + r.signed + '. Nothing flags it unless extra logic checks.' : r.unsignedOverflow ? 'As unsigned numbers this wrapped (' + (st.a + st.b) + ' > 255), but read as signed it is correct: ' + sa + ' + ' + sb + ' = ' + r.signed + '. Same wires, same adder, two meanings.' : 'Both readings are correct. Try the presets to see the two kinds of overflow.');
+    };
+    o.run();
+  };
+
+  // ---------------------------------------------------------------- Pathway Step 4: tick the clock
+  LABS.tick = function (el) {
+    var o = frame(el, 'Tick the clock: a MAC, one edge at a time', 'The logic (multiplier and adder) recomputes the instant its inputs change. The register changes only when you tick the clock. Step through the dot product [2, 1, 3, 1] · [1, 2, 3, 1].');
+    var Wv = [2, 1, 3, 1], Xv = [1, 2, 3, 1], st = { i: 0, acc: 0, hist: [0] };
+    var bx = document.createElement('div'); bx.className = 'chips-row';
+    bx.innerHTML = '<button type="button" class="lb on" data-a="tick">tick the clock ↑</button><button type="button" class="lb" data-a="reset">reset</button>';
+    bx.addEventListener('click', function (e) {
+      var a = e.target.getAttribute('data-a'); if (!a) return;
+      if (a === 'reset') st = { i: 0, acc: 0, hist: [0] };
+      else if (st.i < Wv.length) { st.acc = st.acc + Wv[st.i] * Xv[st.i]; st.i++; st.hist.push(st.acc); }
+      o.run();
+    });
+    o.ctl.appendChild(bx);
+    o.run = function () {
+      var done = st.i >= Wv.length, w = done ? null : Wv[st.i], x = done ? null : Xv[st.i];
+      var prod = done ? 0 : w * x, next = st.acc + prod, h = '';
+      h += rc(10, 30, 70, 34, 'k1', 5) + tx(45, 52, 'w = ' + (done ? '—' : w), 'h mid') + rc(10, 80, 70, 34, 'k1', 5) + tx(45, 102, 'x = ' + (done ? '—' : x), 'h mid');
+      h += '<path d="M80 47 L120 70 M80 97 L120 76" class="ln"/>' + rc(120, 52, 80, 40, 'k4', 20) + tx(160, 69, '×', 'h mid') + tx(160, 85, String(prod), 'sm mid');
+      h += '<path d="M200 72 H240" class="ln"/>' + rc(240, 52, 80, 40, 'k4', 20) + tx(280, 69, '+', 'h mid') + tx(280, 85, done ? '—' : String(next), 'sm mid acc');
+      h += '<path d="M320 72 H360" class="ac"/>' + rc(360, 40, 90, 64, 'acb', 5) + tx(405, 66, 'acc', 'h mid') + tx(405, 88, String(st.acc), 'lg mid');
+      h += '<path d="M392 104 l13 -10 l13 10" class="ac"/><path d="M405 104 V128 H280 V92" class="ln"/>';
+      h += tx(120, 126, 'logic: settled, waiting', 'sm') + tx(360, 126, 'register: changes only on ↑', 'sm');
+      h += tx(10, 156, 'acc over time:', 'sm');
+      st.hist.forEach(function (v, k) { h += rc(110 + k * 64, 142, 56, 22, k === st.hist.length - 1 ? 'acb' : 'bx', 4) + tx(138 + k * 64, 157, String(v), 'sm mid'); if (k) h += tx(106 + k * 64, 157, '→', 'sm mid'); });
+      o.vis.innerHTML = svgW(470, 172, h);
+      o.readout([['ticks so far', String(st.i)], ['acc (register)', String(st.acc), 'hl'], ['adder output now', done ? '—' : String(next)], ['answer', done ? String(st.acc) : '…']]);
+      o.say(done ? 'Four ticks, four multiply-accumulates: acc = 2·1 + 1·2 + 3·3 + 1·1 = 14. Press reset to watch it again.' : 'Before the tick, the adder already shows ' + next + ' — but acc still holds ' + st.acc + '. At the tick, acc takes in ' + next + ' and the next pair of numbers arrives.');
     };
     o.run();
   };

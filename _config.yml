@@ -1,6 +1,6 @@
 title: "Hardware Engineering — A Field Guide for ML Engineers"
 short_title: "Hardware Engineering"
-description: "Chip design, translated for people who train and quantize models. Verilog and RTL, HLS and generators, FPGAs, gate count and SRAM, MAC arrays and line buffers, PPA and die cost, fixed-point bit-exactness, the four-model verification ladder, simulators and emulators, SoC/SiP/CoWoS, compiler mode, and the architectures beyond von Neumann — with live labs and a phrasebook. Edition of December 2026."
+description: "Chip design, translated for people who train and quantize models — starting from a single switch. A scroll-through big picture and an eighteen-step pathway introduce every idea in order; then a nineteen-chapter field guide for revision: Verilog and RTL, HLS and generators, FPGAs, gate count and SRAM, MAC arrays and line buffers, PPA and die cost, fixed-point bit-exactness, the four-model verification ladder, simulators and emulators, SoC/SiP/CoWoS, compiler mode, and the architectures beyond von Neumann — with live labs and a phrasebook. Edition of December 2026."
 baseurl: "/hardware"
 url: "https://divine-benevolence.github.io"
 repo: "https://github.com/divine-benevolence/hardware"
@@ -46,35 +46,63 @@ exclude:
   - CLAUDE.md
   - node_modules/
 
-# Navigation. Entries with url "" are part headers. `n` is the chapter number (drawn as a
-# chip designator U01..U19); letters mark instruments. The LAST entry is always
-# "Sources & Further Reading" — see CLAUDE.md.
+# Navigation. Entries with url "" are part headers. The Pathway comes first: `step` marks a
+# pathway page (its concepts are listed in _data/pathway.yml) and `n` is drawn as S00..S18.
+# Field-guide chapters follow: `n` is the chapter number (drawn as a chip designator U01..U19);
+# letters mark instruments. The LAST entry is always "Sources & Further Reading" — see CLAUDE.md.
 navigation:
   - { title: "Home", url: "/", n: "00" }
-  - { title: "I · Orientation", url: "" }
+  - { title: "Start here · See it whole", url: "" }
+  - { title: "The Big Picture (scroll through)", url: "/big_picture", n: "S00", step: 0 }
+  - { title: "The Pathway: Route & Concept Map", url: "/pathway", n: "MAP" }
+  - { title: "Pathway A · Switch to circuit", url: "" }
+  - { title: "Switches: Bits, Transistors & Dies", url: "/p01_switches", n: "S01", step: 1 }
+  - { title: "Gates: Computing With Switches", url: "/p02_gates", n: "S02", step: 2 }
+  - { title: "Arithmetic: Adders, Multipliers & the MAC", url: "/p03_arithmetic", n: "S03", step: 3 }
+  - { title: "Memory & the Clock: Flip-flops and Registers", url: "/p04_memory_and_clock", n: "S04", step: 4 }
+  - { title: "Pathway B · Describing hardware", url: "" }
+  - { title: "RTL: The One Picture of Every Chip", url: "/p05_rtl", n: "S05", step: 5 }
+  - { title: "Verilog & Simulation", url: "/p06_verilog", n: "S06", step: 6 }
+  - { title: "Synthesis: From Code to Gates", url: "/p07_synthesis", n: "S07", step: 7 }
+  - { title: "Timing: How Fast Can It Tick?", url: "/p08_timing", n: "S08", step: 8 }
+  - { title: "Pathway C · Making it real", url: "" }
+  - { title: "Other Routes: HLS, Generators & FPGAs", url: "/p09_hls_and_fpgas", n: "S09", step: 9 }
+  - { title: "Making Silicon: From Netlist to Wafer", url: "/p10_making_silicon", n: "S10", step: 10 }
+  - { title: "Memory: SRAM, DRAM & Moving Data", url: "/p11_memory", n: "S11", step: 11 }
+  - { title: "Pathway D · Building an ML chip", url: "" }
+  - { title: "The Accelerator: MAC Arrays & Buffers", url: "/p12_accelerator", n: "S12", step: 12 }
+  - { title: "SoC & Package: The Chip Around It", url: "/p13_soc_and_package", n: "S13", step: 13 }
+  - { title: "Software Meets Silicon", url: "/p14_software", n: "S14", step: 14 }
+  - { title: "Pathway E · Getting the numbers right", url: "" }
+  - { title: "Fixed Point: Integers With a Point", url: "/p15_fixed_point", n: "S15", step: 15 }
+  - { title: "The Four Models & Bit-Exactness", url: "/p16_four_models", n: "S16", step: 16 }
+  - { title: "Verification: Proving It Works", url: "/p17_verification", n: "S17", step: 17 }
+  - { title: "Pathway F · The whole picture", url: "" }
+  - { title: "Architectures, Co-design & the Room", url: "/p18_whole_picture", n: "S18", step: 18 }
+  - { title: "Field guide I · Orientation", url: "" }
   - { title: "The Room: Who Builds a Chip", url: "/01_the_room", n: "01" }
   - { title: "The Abstraction Ladder", url: "/02_abstraction_ladder", n: "02" }
-  - { title: "II · Describing Hardware", url: "" }
+  - { title: "Field guide II · Describing Hardware", url: "" }
   - { title: "Verilog & RTL for ML Engineers", url: "/03_verilog_and_rtl", n: "03" }
   - { title: "Clocks, Registers & Pipelines", url: "/04_clocks_registers_pipelines", n: "04" }
   - { title: "Three Ways to Write RTL", url: "/05_hand_hls_generators", n: "05" }
   - { title: "FPGAs: Hardware You Can Rewire", url: "/06_fpgas", n: "06" }
-  - { title: "III · The Physical Budget", url: "" }
+  - { title: "Field guide III · The Physical Budget", url: "" }
   - { title: "Gate Count & Area", url: "/07_gate_count_and_area", n: "07" }
   - { title: "Memory on the Die", url: "/08_memory_on_the_die", n: "08" }
   - { title: "Anatomy of an ML Accelerator", url: "/09_accelerator_anatomy", n: "09" }
   - { title: "PPA & Die Economics", url: "/10_ppa_and_die_economics", n: "10" }
-  - { title: "IV · Bit-Exactness", url: "" }
+  - { title: "Field guide IV · Bit-Exactness", url: "" }
   - { title: "Fixed-Point the Way Silicon Does It", url: "/11_fixed_point", n: "11" }
   - { title: "The Four Models", url: "/12_the_four_models", n: "12" }
   - { title: "Comparing Models & Random Tensors", url: "/13_comparing_models", n: "13" }
-  - { title: "V · Proving It Works", url: "" }
+  - { title: "Field guide V · Proving It Works", url: "" }
   - { title: "Simulators, Emulators & Prototypes", url: "/14_simulators_and_emulators", n: "14" }
   - { title: "Verification for ML Accelerators", url: "/15_verification", n: "15" }
-  - { title: "VI · From Die to System", url: "" }
+  - { title: "Field guide VI · From Die to System", url: "" }
   - { title: "SoC, SiP, Chiplets & CoWoS", url: "/16_soc_sip_cowos", n: "16" }
   - { title: "Compiler Mode vs Non-Compiler Mode", url: "/17_compiler_modes", n: "17" }
-  - { title: "VII · Architecture & Co-design", url: "" }
+  - { title: "Field guide VII · Architecture & Co-design", url: "" }
   - { title: "Beyond von Neumann: The Zoo", url: "/18_architecture_zoo", n: "18" }
   - { title: "Co-Design: Your Quantizer Is a Spec", url: "/19_codesign", n: "19" }
   - { title: "Instruments", url: "" }
