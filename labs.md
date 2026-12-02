@@ -1,6 +1,6 @@
 ---
 title: "The Bench"
-description: "All sixteen live labs in one place: gates and LUTs, pipelines, MAC area, SRAM, line buffers, die cost and wafer maps, fixed point and requantization, the four-model ladder, random tensors, layer-versus-model error, simulation speed, packaging, tiling and architecture energy."
+description: "All eighteen live labs in one place: binary numbers and a clock you can tick, gates and LUTs, pipelines, MAC area, SRAM, line buffers, die cost and wafer maps, fixed point and requantization, the four-model ladder, random tensors, layer-versus-model error, simulation speed, packaging, tiling and architecture energy."
 wide: true
 ---
 
@@ -14,7 +14,8 @@ Every lab runs in your browser with no server. The arithmetic lives in one small
 
 <div class="bench">
 {%- for l in site.data.labs -%}
-<a href="{{ l.ch }}.html#lab-{{ l.name }}"><span class="bk-k">Chapter {{ l.ch | slice: 0, 2 | plus: 0 }} · lab</span><b>{{ l.title }}</b>{{ l.desc }}</a>
+{%- assign c0 = l.ch | slice: 0 %}
+<a href="{{ l.ch }}.html#lab-{{ l.name }}"><span class="bk-k">{% if c0 == "p" %}Pathway step {{ l.ch | slice: 1, 2 | plus: 0 }}{% else %}Chapter {{ l.ch | slice: 0, 2 | plus: 0 }}{% endif %} · lab</span><b>{{ l.title }}</b>{{ l.desc }}</a>
 {%- endfor %}
 </div>
 

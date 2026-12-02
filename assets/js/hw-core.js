@@ -329,6 +329,18 @@
     };
   };
 
+  // ------------------------------------------------ pathway: binary numbers and the clock
+  C.signedOf = function (code, n) { return code >= Math.pow(2, n - 1) ? code - Math.pow(2, n) : code; };
+  C.codeOf = function (v, n) { var m = Math.pow(2, n); return ((v % m) + m) % m; };
+  C.addBits = function (a, b, n) {   // a, b: n-bit codes; returns the n-bit sum and every carry, like a ripple-carry adder
+    var c = 0, sum = 0, carries = [0];
+    for (var i = 0; i < n; i++) { var t = ((a >> i) & 1) + ((b >> i) & 1) + c; sum |= (t & 1) << i; c = t >> 1; carries.push(c); }
+    sum = sum >>> 0;
+    var sa = C.signedOf(a, n), sb = C.signedOf(b, n);
+    return { sum: sum, carryOut: c, carries: carries, signed: C.signedOf(sum, n), unsignedOverflow: c === 1, signedOverflow: sa + sb !== C.signedOf(sum, n) };
+  };
+  C.macTrace = function (w, x) { var acc = 0, out = [0]; for (var i = 0; i < w.length; i++) { acc += w[i] * x[i]; out.push(acc); } return out; };
+
   C.fullAdder = function (a, b, c) { var s = a ^ b ^ c, co = (a & b) | (c & (a ^ b)); return { s: s, co: co }; };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = C;

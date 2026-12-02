@@ -222,7 +222,7 @@
     hot(el, {
       clb: '<b>Configurable logic block.</b> A handful of 6-input lookup tables (LUTs) and flip-flops. A LUT is a tiny 64-bit memory: the configuration bits <i>are</i> the truth table, so any 6-input function costs the same.',
       dsp: '<b>DSP slice.</b> A hardened multiplier + adder (for example 27×18 bits in recent AMD parts). Your INT8 MACs map here first; when DSPs run out, multipliers spill into LUTs and get expensive.',
-      bram: '<b>Block RAM.</b> Hardened SRAM columns (36 Kb blocks in AMD fabrics, plus larger UltraRAM). On-chip weights and line buffers live here.',
+      bram: (window.HW && window.HW.step != null) ? '<b>Block RAM.</b> Hardened on-chip memory columns (36 Kb blocks in AMD fabrics, plus larger UltraRAM). Data the design must keep close, such as weights, lives here.' : '<b>Block RAM.</b> Hardened SRAM columns (36 Kb blocks in AMD fabrics, plus larger UltraRAM). On-chip weights and line buffers live here.',
       io: '<b>IO and transceivers.</b> Pins and high-speed serial links around the edge.'
     }, 'Click a tile: grey = logic (LUT+FF), ochre = DSP column, teal = block RAM, blue = IO.');
   };
@@ -270,9 +270,9 @@
       flop: '<b>Flip-flops.</b> Single bits built from ~20–24 transistors each; the fastest, most flexible and most expensive storage per bit. Pipeline registers, accumulators and state machines.' + link('04_clocks_registers_pipelines'),
       rf: '<b>Register files.</b> Small multi-ported arrays (several reads and writes per cycle) feeding compute units, like the vector registers in a CPU or the operand buffers in a PE.',
       sram: '<b>SRAM.</b> 6-transistor cells, read in about a cycle, kept alive by power. Generated as “macros” by a memory compiler in fixed sizes. Most of an ML chip’s on-die capacity.',
-      rom: '<b>ROM, OTP and eFuse.</b> Non-volatile or fixed storage: boot ROM holds the first code the AP runs; OTP holds things written once at test (trim, keys, IDs, disabled cores).',
+      rom: '<b>ROM, OTP and eFuse.</b> Non-volatile or fixed storage: boot ROM holds the first code the chip’s CPU runs; OTP holds things written once at test (trim, keys, IDs, disabled cores).',
       dram: '<b>DRAM.</b> One transistor + one capacitor per bit — dense and cheap, but a different manufacturing process, so it lives on separate chips. Every access costs ~100× an SRAM access in energy.',
-      hbm: '<b>HBM.</b> DRAM dies stacked with through-silicon vias and placed beside the processor on an interposer: a 1024- or 2048-bit-wide bus instead of 32 or 64.' + link('16_soc_sip_cowos'),
+      hbm: ((window.HW && window.HW.step != null) ? '<b>HBM.</b> DRAM dies stacked on top of each other and placed right beside the processor, inside its package: a 1024- or 2048-bit-wide bus instead of 32 or 64.' : '<b>HBM.</b> DRAM dies stacked with through-silicon vias and placed beside the processor on an interposer: a 1024- or 2048-bit-wide bus instead of 32 or 64.') + link('16_soc_sip_cowos'),
       flash: '<b>Flash.</b> Non-volatile storage for firmware and model files; read at boot, never used as working memory.'
     }, 'Bars show access cost (energy and latency grow left to right). Click a row.');
   };
@@ -574,6 +574,224 @@
       rtl: '<b>RTL cost.</b> Each choice has a price: per-channel scales need a scale SRAM and a multiplier per output channel; asymmetric weights add zero-point correction terms; FP8 needs exponent alignment logic.',
       ppa: '<b>Decide.</b> Weigh area, power and throughput against accuracy, and either freeze the spec or go around again.'
     }, 'Click a node.');
+  };
+
+  // ============================================================== PATHWAY figures
+  // Step 1: a CMOS inverter you can switch
+  F.inverter = function (el) {
+    var st = 0;
+    el.innerHTML = '<div class="chips-row fig-ctl"><button type="button" class="lb" data-b="in">flip the input</button></div><div class="fig-svg"></div>';
+    var box = el.querySelector('.fig-svg');
+    function sw(x, y1, y2, on, lab, sub) {
+      var g = p(on ? 'M' + x + ' ' + y1 + ' V' + y2 : 'M' + x + ' ' + y1 + ' L' + (x + 24) + ' ' + (y2 - 12), on ? 'ac' : 'ln');
+      g += '<circle cx="' + x + '" cy="' + y1 + '" r="3" class="acb"/><circle cx="' + x + '" cy="' + y2 + '" r="3" class="acb"/>';
+      g += r(x + 40, (y1 + y2) / 2 - 22, 196, 44, on ? 'acb' : 'bx', 6) + t(x + 50, (y1 + y2) / 2 - 4, lab, 'h') + t(x + 50, (y1 + y2) / 2 + 13, sub + (on ? ' → closed' : ' → open'), 'sm');
+      return g;
+    }
+    function draw() {
+      var out = st ? 0 : 1, s = '';
+      s += p('M120 30 H420', 'ln') + t(430, 34, 'supply ≈ 0.7 V  (a 1)', 'sm');
+      s += p('M120 290 H420', 'ln') + t(430, 294, 'ground 0 V  (a 0)', 'sm');
+      s += p('M200 30 V80 M200 140 V180 M200 240 V290', 'ln');
+      s += sw(200, 80, 140, !st, 'p-type transistor', 'gate = ' + st) + sw(200, 180, 240, !!st, 'n-type transistor', 'gate = ' + st);
+      s += p('M40 160 H120 M120 110 V210 M120 110 H170 M120 210 H170', st ? 'ac' : 'ln') + t(30, 150, 'input = ' + st, 'lg' + (st ? ' acc' : ''));
+      s += p('M200 160 H160', 'ln2') + p('M200 160 H520', out ? 'ac' : 'ln') + '<circle cx="200" cy="160" r="4" class="acb"/>' + t(526, 165, 'output = ' + out, 'lg' + (out ? ' acc' : ''));
+      s += t(30, 322, out ? 'The p-switch connects the output to the supply: output is 1.' : 'The n-switch connects the output to ground: output is 0.', 'ui');
+      box.innerHTML = svg(680, 334, s, 'A CMOS inverter made of two transistors');
+      el.querySelector('[data-b]').textContent = 'flip the input (now ' + st + ')';
+    }
+    el.querySelector('[data-b]').addEventListener('click', function () { st ^= 1; draw(); });
+    draw();
+  };
+
+  // Step 2: the gate gallery — toggle A and B (and S for the mux)
+  F.gatezoo = function (el) {
+    var st = { a: 1, b: 0, s: 0 };
+    el.innerHTML = '<div class="chips-row fig-ctl"><button type="button" class="lb" data-b="a">A</button><button type="button" class="lb" data-b="b">B</button><button type="button" class="lb" data-b="s">S (mux only)</button></div><div class="fig-svg"></div>';
+    var box = el.querySelector('.fig-svg');
+    el.querySelector('.fig-ctl').addEventListener('click', function (e) { var k = e.target.getAttribute('data-b'); if (!k) return; st[k] ^= 1; draw(); });
+    function shape(kind, x, y) {
+      var w = 'ln', s = '';
+      if (kind === 'not') s = '<path d="M' + x + ' ' + y + ' L' + (x + 40) + ' ' + (y + 20) + ' L' + x + ' ' + (y + 40) + ' Z" class="bx"/>';
+      else if (kind === 'and' || kind === 'nand') s = '<path d="M' + x + ' ' + y + ' H' + (x + 22) + ' A20 20 0 0 1 ' + (x + 22) + ' ' + (y + 40) + ' H' + x + ' Z" class="bx"/>';
+      else if (kind === 'mux') s = '<path d="M' + x + ' ' + (y - 6) + ' L' + (x + 38) + ' ' + (y + 6) + ' L' + (x + 38) + ' ' + (y + 34) + ' L' + x + ' ' + (y + 46) + ' Z" class="bx"/>';
+      else {
+        s = '<path d="M' + x + ' ' + y + ' Q' + (x + 14) + ' ' + (y + 20) + ' ' + x + ' ' + (y + 40) + ' Q' + (x + 30) + ' ' + (y + 40) + ' ' + (x + 44) + ' ' + (y + 20) + ' Q' + (x + 30) + ' ' + y + ' ' + x + ' ' + y + ' Z" class="bx"/>';
+        if (kind === 'xor') s += '<path d="M' + (x - 7) + ' ' + y + ' Q' + (x + 7) + ' ' + (y + 20) + ' ' + (x - 7) + ' ' + (y + 40) + '" class="' + w + '"/>';
+      }
+      if (kind === 'not' || kind === 'nand' || kind === 'nor') s += '<circle cx="' + (x + (kind === 'not' ? 45 : 49)) + '" cy="' + (y + 20) + '" r="4.5" class="bx"/>';
+      return s;
+    }
+    function draw() {
+      var A = st.a, B = st.b, S = st.s;
+      var G = [
+        ['not', 'NOT', 'flips its input', A ? 0 : 1, 1],
+        ['and', 'AND', '1 only if both are 1', A & B, 2],
+        ['or', 'OR', '1 if either is 1', A | B, 2],
+        ['nand', 'NAND', 'NOT of AND', (A & B) ? 0 : 1, 2],
+        ['nor', 'NOR', 'NOT of OR', (A | B) ? 0 : 1, 2],
+        ['xor', 'XOR', '1 if they differ', A ^ B, 2],
+        ['mux', 'MUX', 'S picks: S=0 → A, S=1 → B', S ? B : A, 3]
+      ];
+      var s = '';
+      G.forEach(function (g, i) {
+        var col = i % 4, row = Math.floor(i / 4), x = 14 + col * 172, y = 14 + row * 148;
+        s += r(x, y, 160, 136, 'bk', 10);
+        var gx = x + 62, gy = y + 34, wi = function (v) { return v ? 'ac' : 'ln2'; };
+        if (g[4] === 1) s += p('M' + (x + 14) + ' ' + (gy + 20) + ' H' + gx, wi(A)) + t(x + 10, gy + 16, 'A', 'sm');
+        else { s += p('M' + (x + 14) + ' ' + (gy + 10) + ' H' + (gx + 4), wi(A)) + p('M' + (x + 14) + ' ' + (gy + 30) + ' H' + (gx + 4), wi(B)) + t(x + 8, gy + 8, 'A', 'sm') + t(x + 8, gy + 41, 'B', 'sm'); }
+        if (g[4] === 3) s += p('M' + (gx + 19) + ' ' + (gy + 58) + ' V' + (gy + 40), wi(S)) + t(gx + 24, gy + 60, 'S', 'sm');
+        s += shape(g[0], gx, gy);
+        s += p('M' + (gx + 54) + ' ' + (gy + 20) + ' H' + (x + 150), wi(g[3])) + '<circle cx="' + (x + 146) + '" cy="' + (gy + 20) + '" r="6" class="' + (g[3] ? 'acb' : 'bx') + '"/>';
+        s += t(x + 12, y + 20, g[1], 'h') + t(x + 154, y + 20, 'out = ' + g[3], 'sm end' + (g[3] ? ' acc' : ''));
+        s += t(x + 12, y + 122, g[2], 'sm');
+      });
+      s += t(14 + 3 * 172 + 4, 14 + 148 + 40, 'Lit wires carry a 1.', 'ui') + t(14 + 3 * 172 + 4, 14 + 148 + 60, 'Each gate is a few', 'sm') + t(14 + 3 * 172 + 4, 14 + 148 + 76, 'transistors; NAND is 4.', 'sm');
+      box.innerHTML = svg(700, 310, s, 'Seven logic gates responding to the same inputs');
+      el.querySelectorAll('[data-b]').forEach(function (b) { b.classList.toggle('on', !!st[b.getAttribute('data-b')]); b.textContent = b.getAttribute('data-b').toUpperCase() + (b.getAttribute('data-b') === 's' ? ' (mux select)' : '') + ' = ' + st[b.getAttribute('data-b')]; });
+    }
+    draw();
+  };
+
+  // Step 3: a 4-bit ripple-carry adder
+  F.ripple = function (el) {
+    var a = 6, b = 7, W = 700, H = 250, s = '', c = 0, bits = [];
+    for (var i = 0; i < 4; i++) { var ai = (a >> i) & 1, bi = (b >> i) & 1, sum = ai + bi + c; bits.push([ai, bi, c, sum & 1, sum >> 1]); c = sum >> 1; }
+    s += t(20, 24, 'a = 6 = 0110   b = 7 = 0111   →   a + b = 13 = 1101', 'h');
+    for (var k = 0; k < 4; k++) {
+      var x = 520 - k * 160, d = bits[k];
+      s += r(x, 80, 110, 64, k === 0 ? 'acb' : 'k4', 8) + t(x + 55, 106, 'full adder', 'h mid') + t(x + 55, 124, 'bit ' + k + ' (' + (1 << k) + 's)', 'sm mid');
+      s += p('M' + (x + 35) + ' 50 V80', d[0] ? 'ac' : 'ln2') + p('M' + (x + 75) + ' 50 V80', d[1] ? 'ac' : 'ln2') + t(x + 35, 46, 'a' + k + '=' + d[0], 'sm mid') + t(x + 75, 46, 'b' + k + '=' + d[1], 'sm mid');
+      s += p('M' + (x + 55) + ' 144 V176', d[3] ? 'ac' : 'ln2') + t(x + 55, 192, 's' + k + ' = ' + d[3], 'lg mid' + (d[3] ? ' acc' : ''));
+      if (k < 3) s += arrow(x, 112, x - 48, 112, d[4] ? 'ac' : 'ln') + t(x - 25, 104, 'carry ' + d[4], 'sm mid');
+    }
+    s += t(650, 106, 'carry in', 'sm') + t(650, 120, '= 0', 'sm');
+    s += t(20, 112, 'carry', 'sm') + t(20, 126, 'out = ' + bits[3][4], 'sm');
+    s += t(20, 228, 'The carry has to ripple from bit 0 to bit 3 before the top bit is final: the delay grows with the width.', 'ui');
+    el.innerHTML = svg(W, H, s, 'A 4-bit ripple-carry adder adding 6 and 7');
+  };
+
+  // Step 4: a latch you can set and reset — memory from feedback
+  F.latch = function (el) {
+    var q = 0, sIn = 0, rIn = 0;
+    el.innerHTML = '<div class="chips-row fig-ctl"><button type="button" class="lb" data-b="s">pulse SET</button><button type="button" class="lb" data-b="r">pulse RESET</button></div><div class="fig-svg"></div>';
+    var box = el.querySelector('.fig-svg');
+    function nor(x, y) { return '<path d="M' + x + ' ' + y + ' Q' + (x + 14) + ' ' + (y + 22) + ' ' + x + ' ' + (y + 44) + ' Q' + (x + 32) + ' ' + (y + 44) + ' ' + (x + 48) + ' ' + (y + 22) + ' Q' + (x + 32) + ' ' + y + ' ' + x + ' ' + y + ' Z" class="bx"/><circle cx="' + (x + 53) + '" cy="' + (y + 22) + '" r="4.5" class="bx"/>'; }
+    function draw(msg) {
+      var nq = q ? 0 : 1, w = function (v) { return v ? 'ac' : 'ln'; }, s = '';
+      s += nor(220, 50) + nor(220, 190) + t(244, 40, 'NOR', 'sm mid') + t(244, 252, 'NOR', 'sm mid');
+      s += p('M60 60 H222', w(rIn)) + t(20, 64, 'RESET = ' + rIn, 'h');
+      s += p('M60 224 H222', w(sIn)) + t(20, 228, 'SET = ' + sIn, 'h');
+      s += p('M278 72 H460', w(q)) + t(470, 77, 'Q = ' + q, 'lg' + (q ? ' acc' : ''));
+      s += p('M278 212 H360', w(nq)) + t(370, 216, 'not Q = ' + nq, 'sm');
+      s += p('M330 72 V110 L180 170 V202 H222', w(q)) + p('M330 212 V180 L180 120 V84 H222', w(nq));
+      s += t(360, 140, 'each gate’s output feeds', 'sm') + t(360, 154, 'the other’s input: a loop', 'sm');
+      s += t(20, 290, msg || 'With SET and RESET both 0, the loop keeps whatever it last held. That is one bit of memory.', 'ui');
+      box.innerHTML = svg(640, 304, s, 'A set-reset latch made of two NOR gates');
+    }
+    el.querySelector('.fig-ctl').addEventListener('click', function (e) {
+      var k = e.target.getAttribute('data-b'); if (!k) return;
+      if (k === 's') { sIn = 1; q = 1; } else { rIn = 1; q = 0; }
+      draw(k === 's' ? 'SET is 1: the loop is forced to Q = 1…' : 'RESET is 1: the loop is forced to Q = 0…');
+      setTimeout(function () { sIn = 0; rIn = 0; draw('…and back to 0. Q stays ' + q + ': the loop remembers it with no input holding it there.'); }, 900);
+    });
+    draw();
+  };
+
+  // Step 5: the RTL picture — registers, logic clouds, a clock, a datapath and its control
+  F.rtlpic = function (el) {
+    var W = 720, H = 300, s = '';
+    function reg(x, y, h, lab, k) { return '<g class="hot" data-k="' + k + '">' + r(x, y, 26, h, 'acb', 3) + p('M' + (x + 5) + ' ' + (y + h) + ' l8 -8 l8 8', 'ac') + t(x + 13, y - 6, lab, 'sm mid') + '</g>'; }
+    function cloud(x, y, lab, sub, k) { return '<g class="hot" data-k="' + k + '"><path d="M' + x + ' ' + (y + 30) + ' q 0 -26 30 -26 q 16 -20 46 -4 q 34 -4 32 26 q 18 20 -6 40 q 4 30 -32 26 q -24 22 -50 4 q -26 6 -26 -26 q -16 -22 6 -40z" class="k4"/>' + t(x + 54, y + 44, lab, 'h mid') + t(x + 54, y + 60, sub, 'sm mid') + '</g>'; }
+    s += reg(20, 60, 110, 'w, x', 'in') + cloud(70, 70, 'multiply', 'combinational', 'mul') + reg(210, 60, 110, 'product', 'p1') + cloud(260, 70, 'add', 'combinational', 'add') + reg(400, 60, 110, 'acc', 'acc');
+    s += arrow(46, 115, 76, 115) + arrow(186, 115, 208, 115) + arrow(236, 115, 266, 115) + arrow(376, 115, 398, 115) + arrow(426, 115, 470, 115, 'ac') + t(476, 119, 'result', 'sm');
+    s += p('M413 170 V190 H320 V176', 'ac');
+    s += '<g class="hot" data-k="mux">' + r(300, 136, 40, 24, 'k2', 4) + t(320, 152, 'mux', 'sm mid') + '</g>';
+    s += '<g class="hot" data-k="fsm">' + r(520, 50, 180, 120, 'k6', 8) + t(610, 72, 'control: an FSM', 'h mid') + t(610, 90, 'state register + logic', 'sm mid') + t(610, 114, 'IDLE → RUN → DONE', 'code mid') + t(610, 138, 'decides each cycle:', 'sm mid') + t(610, 152, 'clear acc? keep adding?', 'sm mid') + '</g>';
+    s += p('M520 148 H340', 'ln dash') + t(430, 142, 'select', 'sm mid');
+    s += p('M20 230 H700', 'ln') + t(20, 250, 'clock: every register captures on the rising edge', 'sm');
+    for (var i = 0; i < 12; i++) s += p('M' + (60 + i * 54) + ' 230 v-12 h27 v12', 'ln');
+    s += p('M33 172 V218 M223 172 V218 M413 192 V218 M535 172 V218', 'ln2 dash');
+    s += t(20, 284, 'datapath: the registers, arithmetic and muxes that carry the numbers  ·  control: the logic that tells them what to do', 'sm');
+    el.innerHTML = svg(W, H, s, 'Registers, logic and a clock: the RTL picture');
+    hot(el, {
+      in: '<b>Input register.</b> Holds this cycle’s weight and input. It changes only at a clock edge.',
+      mul: '<b>Combinational logic: the multiplier.</b> No memory. Its output settles a short time after its inputs change, and must settle before the next edge.',
+      p1: '<b>Pipeline register.</b> Captures the product at the edge, so the multiply and the add each get a whole clock period.',
+      add: '<b>Combinational logic: the adder.</b> Adds the product to the current accumulator value.',
+      acc: '<b>The accumulator register.</b> At every edge it takes in the adder’s output. Its own output feeds back into the adder: acc ← acc + product.',
+      mux: '<b>A mux on the feedback path.</b> Chooses between “keep adding” and “start from zero”. The choice comes from the control logic.',
+      fsm: '<b>Control: a finite-state machine.</b> A small register holding a state (IDLE, RUN, DONE) plus logic that picks the next state and drives the select lines of the datapath.'
+    }, 'Click any part. Every block is either a register (it remembers) or logic (it computes) — that is the whole vocabulary of RTL.');
+  };
+
+  // Step 6: how a simulator runs Verilog
+  F.simloop = function (el) {
+    var W = 720, H = 240, s = '';
+    s += r(10, 20, 220, 200, 'bk', 10) + t(22, 40, 'testbench (also Verilog)', 'sm');
+    s += '<g class="hot" data-k="tb">' + r(26, 52, 188, 50, 'k6', 6) + t(120, 74, 'drives inputs', 'h mid') + t(120, 90, 'clock, reset, w, x', 'sm mid') + '</g>';
+    s += '<g class="hot" data-k="dut">' + r(26, 116, 188, 50, 'k4', 6) + t(120, 138, 'DUT: the mac module', 'h mid') + t(120, 154, 'the design being tested', 'sm mid') + '</g>';
+    s += '<g class="hot" data-k="chk">' + r(26, 176, 188, 34, 'k3', 6) + t(120, 197, 'checks + prints results', 'sm mid') + '</g>';
+    s += arrow(232, 120, 290, 120, 'ac');
+    s += '<g class="hot" data-k="sim">' + r(292, 40, 200, 160, 'acb', 10) + t(392, 62, 'simulator', 'h mid') + t(392, 86, '1. advance time to the', 'sm mid') + t(392, 100, 'next event (a clock edge…)', 'sm mid') + t(392, 122, '2. evaluate every block', 'sm mid') + t(392, 136, 'whose inputs changed', 'sm mid') + t(392, 158, '3. update registers', 'sm mid') + t(392, 180, '4. repeat', 'sm mid') + '</g>';
+    s += p('M470 190 C 520 230, 300 240, 300 200', 'ac dash');
+    s += arrow(494, 90, 540, 70) + arrow(494, 150, 540, 170);
+    s += '<g class="hot" data-k="wave">' + r(542, 36, 168, 64, 'k1', 8) + t(626, 58, 'waveform file', 'h mid') + t(626, 76, 'every signal, every', 'sm mid') + t(626, 90, 'moment (VCD)', 'sm mid') + '</g>';
+    s += '<g class="hot" data-k="log">' + r(542, 140, 168, 64, 'k3', 8) + t(626, 162, 'printed log', 'h mid') + t(626, 180, '$display(...) lines,', 'sm mid') + t(626, 194, 'pass / fail', 'sm mid') + '</g>';
+    el.innerHTML = svg(W, H, s, 'A simulator runs a testbench around the design');
+    hot(el, {
+      tb: '<b>Testbench.</b> Code that exists only in simulation: it makes the clock, applies inputs and never becomes hardware.',
+      dut: '<b>DUT — device under test.</b> The module you actually intend to build.',
+      chk: '<b>Checks.</b> Compare the DUT’s outputs with expected values and print a result.',
+      sim: '<b>The simulator.</b> A program (Icarus Verilog, Verilator, or a commercial tool) that computes, event by event, what every wire would carry.',
+      wave: '<b>Waveform.</b> A file you open in a viewer to see every signal over time — the main debugging view.',
+      log: '<b>Log.</b> Whatever the testbench printed. CI runs read the log to decide pass or fail.'
+    }, 'Click a part. Nothing here is hardware yet: the simulator computes what the hardware would do.');
+  };
+
+  // Step 7: synthesis — from a line of RTL to cells, count and area
+  F.synth = function (el) {
+    var W = 720, H = 250, s = '';
+    s += r(10, 30, 190, 120, 'bk', 8) + t(20, 50, 'RTL (what)', 'sm') + t(22, 78, 'assign y =', 'code') + t(22, 96, '  (a & b) | c;', 'code') + t(22, 130, 'a behaviour, no gates yet', 'sm');
+    s += arrow(204, 90, 252, 90, 'ac') + t(228, 80, 'synthesis', 'sm mid acc');
+    s += r(256, 30, 230, 120, 'bk', 8) + t(266, 50, 'netlist (which cells, how wired)', 'sm');
+    s += r(300, 70, 64, 28, 'k1', 6) + t(332, 89, 'AND2_X1', 'sm mid') + r(400, 92, 64, 28, 'k1', 6) + t(432, 111, 'OR2_X1', 'sm mid');
+    s += p('M266 78 H300 M266 92 H300 M364 84 H382 V100 H400 M266 128 H382 V112 H400 M464 106 H484', 'ln') + t(270, 74, 'a', 'sm') + t(270, 106, 'b', 'sm') + t(270, 124, 'c', 'sm') + t(476, 100, 'y', 'sm');
+    s += arrow(490, 90, 530, 90, 'ac') + t(510, 80, 'count', 'sm mid acc');
+    s += r(534, 30, 176, 120, 'bk', 8) + t(544, 50, 'size', 'sm') + t(544, 76, 'AND2 1.064 µm²', 'code') + t(544, 94, 'OR2  1.064 µm²', 'code') + t(544, 118, '= 2.67 GE', 'h acc') + t(544, 136, '(1 GE = one NAND2)', 'sm');
+    s += t(10, 186, 'A standard-cell library lists every gate the foundry offers for a process, with its area, delay and power.', 'ui');
+    s += t(10, 206, 'Synthesis picks cells from it; gate count = total cell area ÷ the area of one 2-input NAND (0.798 µm² in the 45 nm library).', 'sm');
+    s += t(10, 228, 'Areas shown are from the open Nangate 45 nm library used in Chapter 7.', 'sm');
+    el.innerHTML = svg(W, H, s, 'Synthesis: RTL to netlist to gate count');
+  };
+
+  // Step 10: the chip project, front end and back end
+  F.flow = function (el) {
+    var W = 720, H = 300, s = '';
+    var S = [
+      ['spec', 'Spec', 'what to build', 'k6', 0], ['rtl', 'RTL + verify', 'write it, prove it', 'k1', 1], ['frz', 'RTL freeze', 'milestone', 'acb', 2], ['syn', 'Synthesis', 'RTL → netlist', 'k3', 3],
+      ['pd', 'Place & route', 'netlist → layout', 'k3', 4], ['so', 'Sign-off', 'timing, power, rules', 'k3', 5], ['to', 'Tape-out', 'GDSII to the fab', 'acb', 6], ['fab', 'Fab', 'masks + wafers', 'k5', 7], ['bu', 'Bring-up', 'first silicon', 'k5', 8]
+    ];
+    S.forEach(function (x, i) {
+      var col = i % 5, row = Math.floor(i / 5), xx = 10 + col * 142, yy = 50 + row * 110;
+      s += box(xx, yy, 128, 54, x[1], x[2], x[3], x[0]);
+      if (i % 5) s += arrow(xx - 14, yy + 27, xx - 2, yy + 27);
+    });
+    s += p('M650 104 V132 H74 V158', 'ln') + '<path d="M74 160 l-4 -7 h8z" style="fill:var(--ink-3)"/>';
+    s += p('M10 34 H410', 'k1 ln') + t(10, 26, 'FRONT END · what the logic does', 'sm');
+    s += p('M296 270 H710', 'ln') + t(296, 288, 'BACK END · where the transistors go (after RTL freeze)', 'sm');
+    el.innerHTML = svg(W, H, s, 'A chip project from spec to first silicon');
+    hot(el, {
+      spec: '<b>Specification.</b> Architects decide what to build: number of MACs, memory sizes, clock, number formats, power and area budgets.',
+      rtl: '<b>RTL design and verification</b>, in parallel and for most of the project. Designers write Verilog; verification engineers try to prove it wrong.',
+      frz: '<b>RTL freeze.</b> After this date only bug fixes are allowed, because the back end has started building on the RTL.',
+      syn: '<b>Synthesis.</b> RTL becomes a netlist of standard cells (Step 7).',
+      pd: '<b>Place and route.</b> Every cell gets a location; every wire gets a path on the metal layers. Timing is fixed up until every path meets the clock.',
+      so: '<b>Sign-off.</b> Final checks: timing in every corner of voltage and temperature, power, and thousands of manufacturing rules.',
+      to: '<b>Tape-out.</b> The final geometry file (GDSII) is sent to the foundry. The design is now fixed.',
+      fab: '<b>Fabrication.</b> Masks are made and wafers are processed — typically a few months.',
+      bu: '<b>Bring-up.</b> First chips come back, are powered, booted and tested against everything used before silicon.'
+    }, 'Click a stage. The two milestones in copper are the ones that freeze decisions.');
   };
 
   // ============================================================== waveforms
