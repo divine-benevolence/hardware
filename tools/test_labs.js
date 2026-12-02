@@ -12,6 +12,17 @@ function near(name, v, want, tol) { ok(name, Math.abs(v - want) <= tol, `got ${v
 for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let c = 0; c < 2; c++) {
   const r = C.fullAdder(a, b, c); ok(`full adder ${a}${b}${c}`, r.s + 2 * r.co === a + b + c);
 }
+// Pathway Step 3 — binary numbers and the ripple-carry adder
+ok('signed 0xFF = -1', C.signedOf(255, 8) === -1);
+ok('signed 0x80 = -128', C.signedOf(128, 8) === -128);
+ok('code of -3 in 8 bits = 253', C.codeOf(-3, 8) === 253);
+{ const r = C.addBits(127, 1, 8); ok('127 + 1 wraps to -128 (signed overflow)', r.sum === 128 && r.signed === -128 && r.signedOverflow && !r.unsignedOverflow); }
+{ const r = C.addBits(200, 100, 8); ok('200 + 100 = 44 with carry out (unsigned overflow)', r.sum === 44 && r.carryOut === 1 && r.unsignedOverflow); }
+{ const r = C.addBits(6, 7, 4); ok('6 + 7 = 13 in 4 bits', r.sum === 13 && r.carryOut === 0); }
+{ const r = C.addBits(C.codeOf(-5, 8), C.codeOf(3, 8), 8); ok('-5 + 3 = -2 with the same adder', r.signed === -2 && !r.signedOverflow); }
+for (let a = 0; a < 16; a++) for (let b = 0; b < 16; b++) { const r = C.addBits(a, b, 4); ok(`4-bit add ${a}+${b}`, r.sum + 16 * r.carryOut === a + b); }
+// Pathway Steps 2 and 4 — the dot product the Big Picture and the tick lab use: [2,1,3,1]·[1,2,3,1] = 14
+ok('MAC trace 0,2,4,13,14', JSON.stringify(C.macTrace([2, 1, 3, 1], [1, 2, 3, 1])) === '[0,2,4,13,14]');
 // Ch 4 — pipelining (4 ns logic, 0.08 ns overhead)
 near('pipeline 1 stage period', C.pipeline(4, 1, 0.08, 32).period, 4.08, 1e-9);
 near('pipeline 16 stage period', C.pipeline(4, 16, 0.08, 32).period, 0.33, 1e-9);

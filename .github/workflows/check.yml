@@ -36,7 +36,7 @@ jobs:
       - name: Search index and llms.txt are current
         run: pip install pyyaml && python3 tools/build_index.py --check
 
-      - name: Structure, links, ids — and Sources & Further Reading is the last page
+      - name: Structure, links, ids, pathway prerequisite order — and Sources & Further Reading is the last page
         run: python3 tools/check_site.py
 
   snippets:
@@ -55,4 +55,4 @@ jobs:
           sudo apt-get install -y iverilog yosys verilator
           pip install numpy cocotb
       - name: Code blocks print what the chapters say
-        run: python tools/run_snippets.py --check [0-9]*.md
+        run: python tools/run_snippets.py --check [0-9]*.md p[0-9]*.md

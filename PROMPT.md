@@ -11,6 +11,43 @@ How this site is written and built, so new chapters and edits stay consistent. N
 - Plain, direct prose. Numbers over adjectives. Name the node, tool, version and date whenever a figure is quoted;
   mark vendor and press figures as such.
 
+## Structure: the pathway first, the field guide second
+
+Readers start with **The Big Picture** (`big_picture.md`): a scroll-driven stage that zooms from a PyTorch layer down
+to a transistor and back out to a packaged chip, then through how it is made and how its numbers are proven. Each
+card explains its labels in plain words and links to the step that teaches them. Then **the Pathway**: eighteen steps
+in six legs (switch to circuit; describing hardware; making it real; building an ML chip; getting the numbers right;
+the whole picture). Every concept is introduced exactly once, only after the concepts it needs (`_data/pathway.yml`).
+The nineteen field-guide chapters follow for depth and revision.
+
+### Step skeleton
+
+```
+---
+title: "Step N — Title"
+description: "Pathway step N. …"
+---
+
+[← Back to Contents](./README.md)
+
+# Title
+
+> **The one-sentence version:** …
+
+{% include stepkit.html %}
+
+Opening that connects to the previous step, using <span class="term" data-t="earlier-term">earlier terms</span>.
+
+## Sections — each new idea defined once: <dfn id="c-ID">name</dfn>
+(figure plate · ML brain callout · lab or runnable code where it helps · a "So far" recap box)
+
+## Checkpoint: now you can decode this        (the Overheard quote, using only introduced terms)
+## Key Takeaways
+## Check Yourself
+<div class="bridge">…why the next step is needed…</div>
+## References
+```
+
 ## Accuracy rules
 
 1. **Compute, do not recall.** Gate counts come from Yosys runs, simulation outputs from Icarus Verilog or Verilator,
@@ -25,7 +62,7 @@ How this site is written and built, so new chapters and edits stay consistent. N
 5. **Labs and text agree.** Lab arithmetic lives in `assets/js/hw-core.js`; `tools/test_labs.js` checks it against the
    numbers printed in chapters.
 
-## Chapter skeleton
+## Field-guide chapter skeleton
 
 ```
 ---
@@ -85,7 +122,7 @@ No inline `style=""` in content. Raw HTML blocks must not contain blank lines. U
 ## Checks before pushing
 
 ```bash
-python3 tools/run_snippets.py --check [0-9]*.md
+python3 tools/run_snippets.py --check [0-9]*.md p[0-9]*.md
 bundle exec jekyll build --baseurl /hardware
 python3 tools/build_index.py --check
 node tools/test_labs.js
