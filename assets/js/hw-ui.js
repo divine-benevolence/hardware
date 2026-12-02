@@ -264,7 +264,8 @@
   var prog = store.get('hw-progress', {});
   function level(p) { var r = prog[p]; if (!r) return 0; if (r.done) return 4; return r.n ? Math.min(3, Math.floor(4 * (r.s || []).length / r.n)) : 0; }
   function paintProgress() {
-    $$('.rf-item a[data-path], .cpart a[data-path]').forEach(function (a) {
+    $$('.st-trace a[data-path]').forEach(function (a) { a.classList.toggle('read', level(norm(a.getAttribute('data-path'))) === 4); });
+    $$('.rf-item a[data-path], .cpart a[data-path], a.rt-step[data-path]').forEach(function (a) {
       var p = norm(a.getAttribute('data-path')), lv = level(p);
       var li = a.closest('.rf-item'); if (li) li.classList.toggle('is-read', lv === 4);
       a.classList.toggle('is-read', lv === 4);

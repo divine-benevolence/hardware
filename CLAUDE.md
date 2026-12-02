@@ -14,22 +14,39 @@ Instructions for any assistant (or person) editing this repository. Read PROMPT.
 2. **The appearance/theme selector is a paint-palette icon, icon only** — no text label beside it, and never “Aa”. It lives in `_layouts/default.html` (`#prefsOpen`, class `palette-ic`).
 3. Be creative and visual: every chapter has an “Overheard in the design review” quote with tappable jargon,
    at least one figure plate, an “ML brain” callout, and — where it helps — a live lab.
+4. **Nothing appears out of nowhere.** The site opens with a learning path that precedes the reference chapters:
+   **The Big Picture** (`big_picture.md`, a scroll-driven picture of the whole process — the first page to read),
+   **the Pathway map** (`pathway.md`), and **eighteen pathway steps** (`p01_…md` … `p18_…md`) that introduce every
+   concept exactly once, in prerequisite order. `_data/pathway.yml` is the source of truth: each step lists the
+   concepts it introduces and what each one `needs`. Every phrasebook term must be introduced on some step.
+   In a step, define each new concept with `<dfn id="c-ID">…</dfn>` and only use a tappable term (`data-t`) once it
+   has been introduced (on an earlier step, or earlier on the same page). A step's Overheard quote comes at the end
+   as a “Checkpoint” and uses only terms already introduced. `tools/check_site.py` enforces all of this.
+   The field-guide chapters stay reference/revision material; each one shows a “learn it first” banner built from the
+   steps whose `revise` list names it. When adding a new term: add it to `_data/phrasebook.yml`, add it to the step
+   where it first belongs in `_data/pathway.yml` (with its `needs`), and define it there with a `<dfn>`.
 
 ## Build and check
 
 ```bash
 export LC_ALL=C.UTF-8
 bundle exec jekyll build --baseurl /hardware
-python3 tools/run_snippets.py [0-9]*.md          # runs Python and `// run: iverilog` Verilog blocks; needs iverilog, yosys, verilator, cocotb
+python3 tools/run_snippets.py [0-9]*.md p[0-9]*.md   # runs Python and `// run: iverilog` Verilog blocks; needs iverilog, yosys, verilator, cocotb
 python3 tools/build_index.py                      # regenerates assets/data/search.json and llms.txt from _site
 node tools/test_labs.js                           # lab arithmetic agrees with the chapters
-python3 tools/check_site.py                       # structure, links, figure/lab/term ids, sources-last rule
+python3 tools/check_site.py                       # structure, links, figure/lab/term ids, pathway order, sources-last rule
 ```
 
 ## Layout of the repository
 
-- Chapters `01_…md` to `19_…md`; instruments `phrasebook.md`, `labs.md`, `sources.md`; home is `README.md`.
-- `_data/phrasebook.yml` — every jargon term (drives the Phrasebook page and the `data-t` popovers).
+- Start here: `big_picture.md` (scroll-driven stage, scenes in `assets/js/hw-scrolly.js`) and `pathway.md` (route,
+  spine and interactive concept map, `F.cmap` in `hw-figs.js`).
+- Pathway steps `p01_…md` to `p18_…md`, driven by `_data/pathway.yml`; each includes `{% include stepkit.html %}` after
+  the dek (built-on / new-here panels); the layout adds the step trace header and `_includes/stepend.html`.
+- Field-guide chapters `01_…md` to `19_…md` (the layout adds `_includes/prereq.html`); instruments `phrasebook.md`,
+  `labs.md`, `sources.md`; home is `README.md`.
+- `_data/phrasebook.yml` — every jargon term (drives the Phrasebook page and the `data-t` popovers; popovers link to
+  the pathway step that first explains each term).
 - `_data/labs.yml` — the Bench; `_data/related.yml` — companion-guide links.
 - `assets/js/hw-core.js` — pure functions (tested); `hw-labs.js` — labs; `hw-figs.js` — figure plates and
   waveforms; `hw-ui.js` — chrome; `assets/css/hw.css` — the “Floorplan” design system.

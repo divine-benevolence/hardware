@@ -260,7 +260,7 @@
       g += T(x + 50, 92, 'HBM stack', 'h mid') + T(x + 50, 76, 'DRAM dies, stacked', 'sm mid');
       s += G(g, 1.1 + k * .2);
     });
-    s += G(T(160, 236, 'through-silicon vias', 'sm mid'), 1.6);
+    s += G(T(160, 231, 'through-silicon vias', 'sm mid'), 1.6);
     s += G(P('M80 130 H560', 'ln dash') + T(320, 122, 'lid / heat spreader above', 'sm mid'), 1.4);
     s += G(T(320, 384, 'Placing memory millimetres from the compute die gives terabytes per second of bandwidth.', 'ui mid'), 1.8);
     s += G(T(320, 404, 'This side-by-side arrangement on an interposer is what TSMC calls CoWoS.', 'sm mid'), 2.1);
@@ -312,7 +312,7 @@
     for (var c = 0; c < cols; c++) for (var r = 0; r < rows; r++) { if ((c * 7 + r * 3) % 5 === 0) continue; var on = r === (c % 3) + 1; s += G(R(gx + c * 52, gy + r * 44, 30, 22, on ? 'acb' : 'k1', 6) + T(gx + c * 52 + 15, gy + r * 44 + 15, ['AND', 'XOR', 'OR', 'NAND', 'FA'][(c + r) % 5], 'sm mid'), .4 + (k++) * .02); }
     var path = 'M' + (gx + 30) + ' ' + (gy + 55); for (var p = 1; p < cols; p++) path += ' L' + (gx + p * 52) + ' ' + (gy + ((p % 3) + 1) * 44 + 11);
     s += G(P(path, 'ac') + T(gx + 200, gy + 280, 'critical path: the slowest chain of gates', 'h mid acc'), 1.4);
-    s += G(T(24, 150, 'out comes a netlist:', 'ui') + T(24, 168, 'standard cells and wires', 'ui') + T(24, 206, 'one INT8 MAC ≈', 'sm') + T(24, 224, fmt(MAC.total) + ' gate-equivalents', 'h acc') + T(24, 262, 'the slowest path between', 'sm') + T(24, 278, 'two registers sets how fast', 'sm') + T(24, 294, 'the clock can tick', 'sm'), 1.7);
+    s += G(T(24, 150, 'out comes a netlist:', 'ui') + T(24, 168, 'standard cells and wires', 'ui') + T(24, 206, 'one INT8 MAC ≈', 'sm') + T(24, 224, fmt(MAC.total) + ' gate-equivalents', 'h acc') + T(24, 240, '(with library cells)', 'sm') + T(24, 272, 'the slowest path between', 'sm') + T(24, 288, 'two registers sets how fast', 'sm') + T(24, 304, 'the clock can tick', 'sm'), 1.7);
     s += G(T(320, 362, 'Gate count measures size; the critical path measures speed.', 'ui mid'), 2.1);
     s += flowBar(3);
     return s;

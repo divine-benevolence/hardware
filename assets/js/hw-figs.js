@@ -472,7 +472,7 @@
       gpu: '<b>GPU.</b> Present on phone and automotive SoCs for graphics; sometimes used for ML layers the NPU cannot run.',
       npu: '<b>NPU.</b> The ML accelerator: MAC array, SRAM, line buffers, post-processing, its own sequencer.',
       isp: '<b>ISP.</b> Image signal processor: demosaic, denoise, tone-map — turns raw sensor data into images for the NPU.',
-      dsp: '<b>DSP.</b> Programmable vector processor (VLIW/SIMD) for audio, radar and odd layers.',
+      dsp: (window.HW && window.HW.step != null) ? '<b>DSP.</b> A programmable signal processor for audio, radar and the odd layer the NPU can’t run.' : '<b>DSP.</b> Programmable vector processor (VLIW/SIMD) for audio, radar and odd layers.',
       sec: '<b>Security island.</b> Root of trust, crypto engines, secure boot.',
       otp: '<b>OTP / eFuse.</b> One-time-programmable bits written at test: analog trim values, unique IDs, keys, feature enables.',
       pmu: '<b>Power management.</b> Voltage domains, power gating, DVFS, PLLs.',
@@ -792,6 +792,50 @@
       fab: '<b>Fabrication.</b> Masks are made and wafers are processed — typically a few months.',
       bu: '<b>Bring-up.</b> First chips come back, are powered, booted and tested against everything used before silicon.'
     }, 'Click a stage. The two milestones in copper are the ones that freeze decisions.');
+  };
+
+  // ============================================================== Pathway map: the concept graph
+  F.cmap = function (el) {
+    var src = document.getElementById('pwData'); if (!src) return;
+    var D = JSON.parse(src.textContent), T = {}, stepOf = {}, needs = {}, kids = {}, core = {}, file = {};
+    D.terms.forEach(function (t) { T[t.id] = t; });
+    D.steps.forEach(function (s) { (s.concepts || []).forEach(function (c) { stepOf[c.id] = s.n; file[c.id] = s.file; needs[c.id] = c.needs || []; core[c.id] = !!c.core; (c.needs || []).forEach(function (n) { (kids[n] = kids[n] || []).push(c.id); }); }); });
+    var name = function (id) { return (T[id] ? T[id].term : id).split(' (')[0]; };
+    var h = '<div class="cmap" id="cmap">';
+    D.steps.forEach(function (s) {
+      if (!s.concepts || !s.concepts.length) return;
+      h += '<div class="cm-row"><h4><a href="' + HW.base + '/' + s.file + '.html"><span>step ' + s.n + '</span>' + esc(s.short) + '</a></h4><div class="cm-chips">';
+      s.concepts.forEach(function (c) { h += '<button type="button" class="cm-chip' + (c.core ? ' core' : '') + '" data-id="' + c.id + '" title="' + esc(T[c.id] ? T[c.id].means : '') + '">' + esc(name(c.id)) + '</button>'; });
+      h += '</div></div>';
+    });
+    el.innerHTML = h + '</div>';
+    var map = el.querySelector('.cmap'), info = document.getElementById('cmInfo');
+    function walk(id, graph) { var seen = {}, st = [id]; while (st.length) { var x = st.pop(); (graph[x] || []).forEach(function (y) { if (!seen[y]) { seen[y] = 1; st.push(y); } }); } return Object.keys(seen); }
+    function link(id) { return '<a href="' + HW.base + '/' + file[id] + '.html#c-' + id + '">' + esc(name(id)) + '</a>'; }
+    function select(id) {
+      var anc = walk(id, needs), dsc = walk(id, kids), A = {}, Dd = {}, P = {};
+      anc.forEach(function (x) { A[x] = 1; }); dsc.forEach(function (x) { Dd[x] = 1; }); needs[id].forEach(function (x) { P[x] = 1; });
+      map.classList.add('sel');
+      map.querySelectorAll('.cm-chip').forEach(function (b) {
+        var k = b.getAttribute('data-id');
+        b.classList.toggle('me', k === id); b.classList.toggle('anc', !!A[k]); b.classList.toggle('par', !!P[k]); b.classList.toggle('dsc', !!Dd[k]);
+      });
+      var byStep = function (list) { return list.slice().sort(function (a, b) { return stepOf[a] - stepOf[b]; }); };
+      var direct = needs[id].length ? byStep(needs[id]).map(link).join(', ') : 'nothing — it is a starting point';
+      info.innerHTML = '<b>' + esc(name(id)) + '</b> · introduced in <a href="' + HW.base + '/' + file[id] + '.html#c-' + id + '">step ' + stepOf[id] + '</a>' + (core[id] ? ' · must-know' : '') +
+        '<br>' + esc(T[id] ? T[id].means : '') +
+        '<br><span class="ci-k ci-need">needs directly</span> ' + direct + ' <span class="ci-k ci-need">· ' + anc.length + ' ideas in all, back to step 1</span>' +
+        '<br><span class="ci-k ci-unl">unlocks</span> ' + (dsc.length ? dsc.length + ' later ideas, first: ' + byStep(kids[id] || []).slice(0, 6).map(link).join(', ') : 'nothing further on the pathway');
+    }
+    map.addEventListener('click', function (e) { var b = e.target.closest('.cm-chip'); if (b) select(b.getAttribute('data-id')); });
+    var q = document.getElementById('cmQ'), coreBox = document.getElementById('cmCore');
+    if (q) q.addEventListener('input', function () {
+      var v = q.value.trim().toLowerCase(), first = null;
+      map.querySelectorAll('.cm-chip').forEach(function (b) { var k = b.getAttribute('data-id'), hit = v && (name(k).toLowerCase().indexOf(v) !== -1 || k.indexOf(v) !== -1); b.classList.toggle('hit', !!hit); if (hit && !first) first = b; });
+      if (first) { select(first.getAttribute('data-id')); first.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+    });
+    if (coreBox) coreBox.addEventListener('change', function () { map.classList.toggle('coreonly', coreBox.checked); });
+    if (location.hash && location.hash.indexOf('#cm-') === 0 && needs[location.hash.slice(4)]) select(location.hash.slice(4));
   };
 
   // ============================================================== waveforms

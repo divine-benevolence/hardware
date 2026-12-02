@@ -330,3 +330,6 @@ steps:
       - { id: neuromorphic, needs: [dataflow] }
       - { id: wafer-scale, needs: [reticle, yield] }
       - { id: codesign, core: true, needs: [ppa, requant, bit-exact] }
+
+# The spine: the must-know ideas that everything else hangs on, in pathway order (shown on the pathway map).
+spine: [bit, transistor, logic-gate, combinational, binary-number, mac, clock, register, rtl, verilog, synthesis, critical-path, tapeout, sram, mac-array, fixed-point, bit-exact]
