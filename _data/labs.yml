@@ -1,4 +1,6 @@
-# The Bench. `ch` is the chapter file (without .md) that hosts the lab.
+# The Bench. `ch` is the page (without .md) that hosts the lab: a pathway step (pNN_…) or a field-guide chapter.
+- { name: binary,     ch: p03_arithmetic,                  title: "Binary numbers on an 8-bit adder",      desc: "Flip bits; read them as unsigned or signed; watch carries ripple and sums wrap." }
+- { name: tick,       ch: p04_memory_and_clock,            title: "Tick the clock: a MAC, one edge at a time", desc: "Logic recomputes at once; the register changes only on the clock edge." }
 - { name: gates,      ch: 03_verilog_and_rtl,              title: "A full adder, gate by gate",            desc: "Toggle three inputs and watch five gates add them." }
 - { name: pipeline,   ch: 04_clocks_registers_pipelines,  title: "Pipeline a datapath",                   desc: "Cut combinational logic into stages; see f_max, latency and flip-flop cost." }
 - { name: lut,        ch: 06_fpgas,                        title: "A LUT is a 16-bit memory",              desc: "Program a 4-input lookup table with any function." }

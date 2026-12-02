@@ -34,24 +34,26 @@
   <script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js" async></script>
 </head>
 {%- comment -%} Locate this page in the navigation. {%- endcomment -%}
-{%- assign cur_part = "" -%}{%- assign page_part = "" -%}{%- assign page_n = "" -%}{%- assign page_nav_title = "" -%}{%- assign cur_idx = -1 -%}{%- assign k = 0 -%}
+{%- assign cur_part = "" -%}{%- assign page_part = "" -%}{%- assign page_n = "" -%}{%- assign page_nav_title = "" -%}{%- assign page_step = nil -%}{%- assign cur_idx = -1 -%}{%- assign k = 0 -%}
 {%- for item in site.navigation -%}
   {%- if item.url == "" -%}{%- assign cur_part = item.title -%}{%- else -%}
     {%- assign u1 = item.url | append: '/' -%}{%- assign u2 = item.url | append: '.html' -%}
-    {%- if page.url == item.url or page.url == u1 or page.url == u2 -%}{%- assign cur_idx = k -%}{%- assign page_part = cur_part -%}{%- assign page_n = item.n -%}{%- assign page_nav_title = item.title -%}{%- endif -%}
+    {%- if page.url == item.url or page.url == u1 or page.url == u2 -%}{%- assign cur_idx = k -%}{%- assign page_part = cur_part -%}{%- assign page_n = item.n -%}{%- assign page_nav_title = item.title -%}{%- assign page_step = item.step -%}{%- endif -%}
     {%- assign k = k | plus: 1 -%}
   {%- endif -%}
 {%- endfor -%}
 {%- assign linear = site.navigation | where_exp: "i", "i.url != ''" -%}
 {%- assign is_home = false -%}{%- if page.url == "/" or page.url == "/index.html" -%}{%- assign is_home = true -%}{%- endif -%}
 {%- assign is_chapter = false -%}{%- assign num = page_n | plus: 0 -%}{%- if num > 0 -%}{%- assign is_chapter = true -%}{%- endif -%}
+{%- assign is_step = false -%}{%- if page_step != nil -%}{%- assign is_step = true -%}{%- assign step_data = site.data.pathway.steps | where: "n", page_step | first -%}{%- assign n_steps = site.data.pathway.steps | size | minus: 1 -%}{%- endif -%}
+{%- assign is_reading = false -%}{%- if is_chapter or is_step -%}{%- assign is_reading = true -%}{%- endif -%}
 {%- assign words = content | strip_html | number_of_words -%}
 {%- assign minutes = words | divided_by: 220 | plus: 1 -%}
 {%- assign n_labs = content | split: 'data-lab="' | size | minus: 1 -%}
 {%- assign n_figs = content | split: 'class="plate' | size | minus: 1 -%}
 {%- assign n_runs = content | split: 'language-text' | size | minus: 1 -%}
 {%- assign hexd = "0123456789ABCDEF" -%}
-<body class="{% if is_home %}is-home is-wide{% elsif page.wide %}is-wide is-tool{% else %}is-chapter{% endif %}">
+<body class="{% if is_home %}is-home is-wide{% elsif page.wide %}is-wide is-tool{% else %}is-chapter{% endif %}{% if is_step %} is-step{% endif %}{% if page.scrolly %} is-scrolly{% endif %}">
   <a class="skip" href="#main">Skip to content</a>
 
   <header class="bar" id="bar">
@@ -63,7 +65,7 @@
       <span class="brand-word">Hardware<b>Engineering</b></span>
     </a>
     {%- unless is_home %}
-    <div class="bar-addr" aria-hidden="true">{% if is_chapter %}<span class="ba-hex">U{{ page_n }}</span>{% else %}<span class="ba-hex">{{ page_n }}</span>{% endif %}<span class="ba-t">{{ page_nav_title | default: page.title }}</span></div>
+    <div class="bar-addr" aria-hidden="true">{% if is_chapter %}<span class="ba-hex">U{{ page_n }}</span>{% elsif is_step %}<span class="ba-hex">Step {{ page_step }}</span>{% else %}<span class="ba-hex">{{ page_n }}</span>{% endif %}<span class="ba-t">{{ page_nav_title | default: page.title }}</span></div>
     {%- endunless %}
     <div class="bar-tools">
       <a class="bar-home" href="https://divine-benevolence.github.io/" rel="noopener" title="All guides at divine-benevolence.github.io">
@@ -118,7 +120,7 @@
     </div>
     <div class="pf-row pf-progress">
       <span class="pf-k">Progress</span>
-      <div class="pf-pg"><span class="pf-word" id="pfWord" aria-hidden="true"></span><span class="pf-count" id="pfCount">0 of 19 chapters read</span></div>
+      <div class="pf-pg"><span class="pf-word" id="pfWord" aria-hidden="true"></span><span class="pf-count" id="pfCount">0 pages read</span></div>
       <button class="btn-reset" id="pfReset" type="button">Reset</button>
     </div>
     <p class="pf-note">Saved in this browser only.</p>
@@ -136,14 +138,14 @@
         {%- else -%}
           {%- assign u1 = item.url | append: '/' -%}{%- assign u2 = item.url | append: '.html' -%}
           {%- assign active = false -%}{%- if page.url == item.url or page.url == u1 or page.url == u2 -%}{%- assign active = true -%}{%- endif -%}
-          {%- assign inum = item.n | plus: 0 %}
-      <li class="rf-item{% if active %} is-here{% endif %}{% if inum > 0 %} is-ch{% endif %}"><a href="{{ item.url | relative_url }}" data-path="{{ item.url }}"{% if active %} aria-current="page"{% endif %}><span class="rf-addr">{% if inum > 0 %}U{{ item.n }}{% elsif item.url == "/" %}~{% else %}{{ item.n }}{% endif %}</span><span class="rf-t">{{ item.title }}</span>{% if inum > 0 %}<span class="rf-meter" aria-hidden="true"><i></i><i></i><i></i><i></i></span>{% endif %}</a>{% if active and inum > 0 %}<ol class="rf-toc" id="rfToc"></ol>{% endif %}</li>
+          {%- assign inum = item.n | plus: 0 -%}{%- assign tracked = false -%}{%- if inum > 0 or item.step != nil -%}{%- assign tracked = true -%}{%- endif %}
+      <li class="rf-item{% if active %} is-here{% endif %}{% if inum > 0 %} is-ch{% endif %}{% if item.step != nil %} is-st{% endif %}"><a href="{{ item.url | relative_url }}" data-path="{{ item.url }}"{% if active %} aria-current="page"{% endif %}><span class="rf-addr">{% if inum > 0 %}U{{ item.n }}{% elsif item.url == "/" %}~{% else %}{{ item.n }}{% endif %}</span><span class="rf-t">{{ item.title }}</span>{% if tracked %}<span class="rf-meter" aria-hidden="true"><i></i><i></i><i></i><i></i></span>{% endif %}</a>{% if active and tracked %}<ol class="rf-toc" id="rfToc"></ol>{% endif %}</li>
         {%- endif -%}
       {%- endfor %}
     </ol>
     <div class="rf-foot">
       <div class="rf-word" id="rfWord" title="One LED per chapter: lit when read" aria-hidden="true"></div>
-      <div class="rf-stat"><span id="rfCount">0/19 read</span><button class="btn-reset" id="rfReset" type="button">Reset progress</button></div>
+      <div class="rf-stat"><span id="rfCount">0 read</span><button class="btn-reset" id="rfReset" type="button">Reset progress</button></div>
       <a class="rf-gh" href="{{ site.repo }}" rel="noopener">Source on GitHub ↗</a>
     </div>
   </nav>
@@ -162,6 +164,18 @@
         <span class="ch-lab"><b>Chapter {{ num }}</b><span>designator U{{ page_n }} · top pins = {{ num }} in binary</span></span>
       </div>
     </header>
+    {%- elsif is_step %}
+    <header class="ch-head st-head">
+      <div class="ch-eyebrow"><a class="crumb" href="{{ '/pathway.html' | relative_url }}">The Pathway</a><span class="ch-part">{{ page_part }}</span></div>
+      <div class="st-id">
+        <ol class="st-trace" aria-label="The pathway: step {{ page_step }} of {{ n_steps }}">
+          {%- for s in site.data.pathway.steps %}
+          <li class="lg-{{ s.leg }}{% if s.n < page_step %} past{% elsif s.n == page_step %} here{% endif %}"><a href="{{ s.file | prepend: '/' | append: '.html' | relative_url }}" data-path="/{{ s.file }}" title="Step {{ s.n }} · {{ s.short }}: {{ s.q | escape }}"><span>{{ s.n }}</span></a></li>
+          {%- endfor %}
+        </ol>
+        <span class="ch-lab"><b>{% if page_step == 0 %}Start here{% else %}Step {{ page_step }} of {{ n_steps }}{% endif %}</b><span>{{ step_data.q }}</span></span>
+      </div>
+    </header>
     {%- elsif page.wide and is_home == false %}
     <header class="ch-head tool-head">
       <div class="ch-eyebrow"><a class="crumb" href="{{ '/' | relative_url }}">Contents</a><span class="ch-part">{{ page_part }}</span></div>
@@ -169,7 +183,7 @@
     {%- endif %}
 
     <article class="prose" id="content" data-n="{{ page_n }}">
-      {%- if is_chapter %}
+      {%- if is_reading %}
       <div class="ch-meta">
         <span><b>~{{ minutes }}</b> min read</span>
         {%- if n_figs > 0 %}<span><b>{{ n_figs }}</b> figures</span>{% endif %}
@@ -178,13 +192,15 @@
         <span>updated {{ site.updated }}</span>
       </div>
       {%- endif %}
+      {%- if is_chapter %}{% include prereq.html %}{% endif %}
       {{ content }}
-      {%- if is_chapter %}{% include related.html %}{% endif %}
+      {%- if is_step %}{% include stepend.html %}{% endif %}
+      {%- if is_reading %}{% include related.html %}{% endif %}
     </article>
 
-    {%- if is_chapter %}
+    {%- if is_reading %}
     <div class="ch-end">
-      <button class="mark-read" id="markRead" type="button" aria-pressed="false"><span class="mr-box" aria-hidden="true"></span><span class="mr-t">Mark chapter as read</span></button>
+      <button class="mark-read" id="markRead" type="button" aria-pressed="false" data-what="{% if is_step %}step{% else %}chapter{% endif %}"><span class="mr-box" aria-hidden="true"></span><span class="mr-t">Mark {% if is_step %}step{% else %}chapter{% endif %} as read</span></button>
       <span class="ch-end-note">Read state is also set once every section has scrolled past.</span>
     </div>
     {%- endif %}
@@ -215,15 +231,18 @@
         <kbd>esc</kbd>
       </div>
       <ol class="pal-results" id="palResults" role="listbox"></ol>
-      <div class="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>↵</kbd> open</span><span class="pal-tip">try “line buffer”, “CoWoS”, “RRMSE”, “OTP”</span></div>
+      <div class="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>↵</kbd> open</span><span class="pal-tip">try “transistor”, “RTL”, “line buffer”, “CoWoS”</span></div>
     </div>
   </div>
   <div class="pop" id="termPop" role="tooltip" hidden></div>
 
-  <script>window.HW = { base: "{{ site.baseurl }}", path: "{{ page.url }}", n: "{{ page_n }}", part: {{ page_part | jsonify }}, title: {{ page_nav_title | jsonify }}, home: {{ is_home }}, chapter: {{ is_chapter }}, chapters: {{ site.navigation | where_exp: "i", "i.url != ''" | map: "n" | jsonify }}, paths: {{ site.navigation | where_exp: "i", "i.url != ''" | map: "url" | jsonify }} };</script>
+  <script>window.HW = { base: "{{ site.baseurl }}", path: "{{ page.url }}", n: "{{ page_n }}", part: {{ page_part | jsonify }}, title: {{ page_nav_title | jsonify }}, home: {{ is_home }}, chapter: {{ is_chapter }}, step: {% if is_step %}{{ page_step }}{% else %}null{% endif %}, steps: {{ site.data.pathway.steps | map: "file" | jsonify }}, chapters: {{ site.navigation | where_exp: "i", "i.url != ''" | map: "n" | jsonify }}, paths: {{ site.navigation | where_exp: "i", "i.url != ''" | map: "url" | jsonify }} };</script>
   <script src="{{ '/assets/js/hw-core.js' | relative_url }}" defer></script>
   <script src="{{ '/assets/js/hw-ui.js' | relative_url }}" defer></script>
   <script src="{{ '/assets/js/hw-figs.js' | relative_url }}" defer></script>
   <script src="{{ '/assets/js/hw-labs.js' | relative_url }}" defer></script>
+  {%- if page.scrolly %}
+  <script src="{{ '/assets/js/hw-scrolly.js' | relative_url }}" defer></script>
+  {%- endif %}
 </body>
 </html>

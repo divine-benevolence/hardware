@@ -1,0 +1,335 @@
+# The Pathway — one continuous route from a single switch to a whole ML chip.
+#
+# Every concept in the guide is introduced exactly once, on one step, and only after
+# everything it `needs` has been introduced on an earlier step (or earlier in the same
+# step's list). tools/check_site.py enforces this, checks that each step file defines
+# every concept it lists with <dfn id="c-ID">, that every tappable term (data-t) on a
+# step was introduced on that step or before it, and that every phrasebook term is
+# introduced somewhere on the pathway.
+#
+#   n        step number (0 is the scroll-through Big Picture)
+#   file     page file without .md
+#   short    short name for traces and maps
+#   q        the question the step answers
+#   leg      which leg of the route (see legs)
+#   revise   field-guide chapters that revisit this material at reference depth
+#   concepts ids from _data/phrasebook.yml; `core: true` marks the must-know set
+legs:
+  - { id: "0", name: "Start here", blurb: "See the whole process once, as a picture, before learning any of it." }
+  - { id: "A", name: "Switch to circuit", blurb: "Bits, transistors, gates, adders and memory — the parts everything else is built from." }
+  - { id: "B", name: "Describing hardware", blurb: "Registers and logic as one picture (RTL), written in Verilog, turned into gates, made to run fast." }
+  - { id: "C", name: "Making it real", blurb: "Other ways to get hardware, how a design becomes silicon, and the memories on and off the die." }
+  - { id: "D", name: "Building an ML chip", blurb: "The accelerator, the system around it, and the software that drives it." }
+  - { id: "E", name: "Getting the numbers right", blurb: "Integer arithmetic, the four models that pin it down, and the machines that prove the chip works." }
+  - { id: "F", name: "The whole picture", blurb: "Other architectures, co-design, and who sits in the room." }
+
+steps:
+  - n: 0
+    file: big_picture
+    short: "The big picture"
+    leg: "0"
+    q: "What happens, physically, when your model runs on a chip — and how does that chip get made?"
+    revise: [01_the_room, 02_abstraction_ladder]
+    concepts: []
+
+  - n: 1
+    file: p01_switches
+    short: "Switches"
+    leg: "A"
+    q: "What is a chip made of?"
+    revise: []
+    concepts:
+      - { id: bit, core: true, needs: [] }
+      - { id: transistor, core: true, needs: [bit] }
+      - { id: cmos, needs: [transistor] }
+      - { id: die, core: true, needs: [transistor] }
+      - { id: process-node, needs: [transistor, die] }
+
+  - n: 2
+    file: p02_gates
+    short: "Gates"
+    leg: "A"
+    q: "How do switches compute anything?"
+    revise: [03_verilog_and_rtl, 06_fpgas]
+    concepts:
+      - { id: logic-gate, core: true, needs: [cmos, bit] }
+      - { id: truth-table, needs: [logic-gate] }
+      - { id: combinational, core: true, needs: [logic-gate, truth-table] }
+      - { id: prop-delay, core: true, needs: [logic-gate, transistor] }
+      - { id: mux, needs: [logic-gate, combinational] }
+
+  - n: 3
+    file: p03_arithmetic
+    short: "Arithmetic"
+    leg: "A"
+    q: "How do gates add and multiply numbers?"
+    revise: [07_gate_count_and_area]
+    concepts:
+      - { id: binary-number, core: true, needs: [bit] }
+      - { id: bit-width, core: true, needs: [binary-number] }
+      - { id: twos-complement, needs: [binary-number, bit-width] }
+      - { id: overflow, needs: [bit-width] }
+      - { id: adder, core: true, needs: [logic-gate, binary-number, combinational] }
+      - { id: multiplier, core: true, needs: [adder, logic-gate] }
+      - { id: mac, core: true, needs: [multiplier, adder] }
+
+  - n: 4
+    file: p04_memory_and_clock
+    short: "Memory & the clock"
+    leg: "A"
+    q: "How does a circuit remember, and what keeps it in step?"
+    revise: [04_clocks_registers_pipelines]
+    concepts:
+      - { id: latch, needs: [logic-gate] }
+      - { id: clock, core: true, needs: [bit] }
+      - { id: cycle, core: true, needs: [clock] }
+      - { id: flop, core: true, needs: [latch, clock] }
+      - { id: register, core: true, needs: [flop, bit-width] }
+      - { id: sequential, core: true, needs: [register, combinational] }
+      - { id: accumulator, core: true, needs: [register, mac] }
+
+  - n: 5
+    file: p05_rtl
+    short: "RTL"
+    leg: "B"
+    q: "What one picture describes every digital chip?"
+    revise: [03_verilog_and_rtl, 02_abstraction_ladder]
+    concepts:
+      - { id: rtl, core: true, needs: [register, combinational, clock] }
+      - { id: datapath, needs: [rtl, mux] }
+      - { id: fsm, needs: [register, combinational, datapath] }
+      - { id: module, core: true, needs: [rtl] }
+
+  - n: 6
+    file: p06_verilog
+    short: "Verilog & simulation"
+    leg: "B"
+    q: "How is RTL written down, and how do we watch it run before it exists?"
+    revise: [03_verilog_and_rtl, 14_simulators_and_emulators]
+    concepts:
+      - { id: verilog, core: true, needs: [rtl, module] }
+      - { id: vhdl, needs: [verilog] }
+      - { id: simulator, core: true, needs: [verilog, cycle] }
+      - { id: waveform, needs: [simulator] }
+      - { id: testbench, core: true, needs: [simulator, module] }
+      - { id: dut, needs: [testbench] }
+
+  - n: 7
+    file: p07_synthesis
+    short: "Synthesis"
+    leg: "B"
+    q: "How does code become gates, and how big is the result?"
+    revise: [07_gate_count_and_area, 02_abstraction_ladder]
+    concepts:
+      - { id: synthesis, core: true, needs: [verilog, logic-gate] }
+      - { id: netlist, core: true, needs: [synthesis] }
+      - { id: stdcell, needs: [netlist, cmos] }
+      - { id: gate-count, core: true, needs: [stdcell, logic-gate] }
+      - { id: area, core: true, needs: [gate-count, process-node] }
+
+  - n: 8
+    file: p08_timing
+    short: "Timing"
+    leg: "B"
+    q: "How fast can it tick, and what does speed cost?"
+    revise: [04_clocks_registers_pipelines, 10_ppa_and_die_economics]
+    concepts:
+      - { id: critical-path, core: true, needs: [prop-delay, register, clock] }
+      - { id: slack, needs: [critical-path] }
+      - { id: timing-closure, needs: [slack, synthesis] }
+      - { id: pipeline, core: true, needs: [critical-path, register] }
+      - { id: latency, core: true, needs: [pipeline, cycle] }
+      - { id: throughput, core: true, needs: [latency] }
+      - { id: power, core: true, needs: [cmos, clock] }
+      - { id: clock-gating, needs: [power, register] }
+      - { id: cdc, needs: [clock, flop] }
+
+  - n: 9
+    file: p09_hls_and_fpgas
+    short: "HLS, generators & FPGAs"
+    leg: "C"
+    q: "Are there faster ways to get hardware than writing every line?"
+    revise: [05_hand_hls_generators, 06_fpgas]
+    concepts:
+      - { id: hls, needs: [rtl, synthesis] }
+      - { id: pragma, needs: [hls] }
+      - { id: ii, needs: [hls, pipeline, throughput] }
+      - { id: chisel, needs: [verilog] }
+      - { id: compiler-rtl, needs: [hls, chisel] }
+      - { id: fpga, core: true, needs: [synthesis, register] }
+      - { id: lut, needs: [fpga, truth-table] }
+      - { id: dsp-slice, needs: [fpga, mac] }
+      - { id: bitstream, needs: [fpga] }
+
+  - n: 10
+    file: p10_making_silicon
+    short: "Making silicon"
+    leg: "C"
+    q: "How does a netlist become a chip you can hold — and what does it cost?"
+    revise: [10_ppa_and_die_economics, 01_the_room, 02_abstraction_ladder]
+    concepts:
+      - { id: asic, core: true, needs: [die, fpga] }
+      - { id: spec, core: true, needs: [asic] }
+      - { id: rtl-freeze, core: true, needs: [rtl, spec] }
+      - { id: physical-design, needs: [netlist, area] }
+      - { id: front-end, needs: [physical-design, rtl] }
+      - { id: floorplan, needs: [physical-design] }
+      - { id: pnr, needs: [floorplan, stdcell, timing-closure] }
+      - { id: gdsii, needs: [pnr] }
+      - { id: dft, needs: [flop, netlist] }
+      - { id: tapeout, core: true, needs: [gdsii, rtl-freeze] }
+      - { id: wafer, needs: [die, tapeout] }
+      - { id: reticle, needs: [wafer] }
+      - { id: defect-density, needs: [wafer] }
+      - { id: yield, core: true, needs: [defect-density, area] }
+      - { id: nre, needs: [tapeout] }
+      - { id: respin, needs: [tapeout, nre] }
+      - { id: bring-up, needs: [tapeout, dft] }
+      - { id: ppa, core: true, needs: [power, area, critical-path] }
+
+  - n: 11
+    file: p11_memory
+    short: "Memory"
+    leg: "C"
+    q: "Where do the numbers live, and why is moving them the expensive part?"
+    revise: [08_memory_on_the_die]
+    concepts:
+      - { id: sram, core: true, needs: [transistor, flop, area] }
+      - { id: sram-macro, needs: [sram, floorplan] }
+      - { id: register-file, needs: [register, sram] }
+      - { id: rom, needs: [sram] }
+      - { id: otp, needs: [rom, bring-up] }
+      - { id: efuse, needs: [otp] }
+      - { id: dram, core: true, needs: [die, sram] }
+      - { id: hbm, needs: [dram] }
+      - { id: bandwidth, core: true, needs: [dram, clock, bit-width] }
+      - { id: memory-hierarchy, core: true, needs: [register, sram, dram, power] }
+      - { id: dma, needs: [dram, sram] }
+
+  - n: 12
+    file: p12_accelerator
+    short: "The accelerator"
+    leg: "D"
+    q: "What does a chip built for neural networks look like inside?"
+    revise: [09_accelerator_anatomy, 18_architecture_zoo]
+    concepts:
+      - { id: von-neumann, needs: [register, memory-hierarchy] }
+      - { id: npu, core: true, needs: [mac, sram, von-neumann] }
+      - { id: mac-array, core: true, needs: [mac, npu] }
+      - { id: pe, needs: [mac-array] }
+      - { id: systolic, needs: [pe, register] }
+      - { id: stationary, needs: [mac-array, memory-hierarchy] }
+      - { id: ofm, needs: [mac-array] }
+      - { id: line-buffer, needs: [sram, ofm] }
+      - { id: double-buffer, needs: [dma, sram] }
+      - { id: utilization, core: true, needs: [mac-array, bandwidth] }
+      - { id: tops-w, needs: [power, mac-array] }
+
+  - n: 13
+    file: p13_soc_and_package
+    short: "SoC & package"
+    leg: "D"
+    q: "What surrounds the accelerator on the die, and what surrounds the die?"
+    revise: [16_soc_sip_cowos]
+    concepts:
+      - { id: soc, core: true, needs: [npu, die] }
+      - { id: ip, needs: [soc] }
+      - { id: ap, core: true, needs: [soc, von-neumann] }
+      - { id: noc, needs: [soc, bandwidth] }
+      - { id: axi, needs: [noc] }
+      - { id: phy, needs: [dram, soc] }
+      - { id: package, core: true, needs: [die] }
+      - { id: sip, needs: [package, soc] }
+      - { id: chiplet, needs: [package, reticle, yield] }
+      - { id: interposer, needs: [package, chiplet] }
+      - { id: tsv, needs: [hbm, interposer] }
+      - { id: cowos, needs: [interposer, hbm, tsv] }
+      - { id: ucie, needs: [chiplet] }
+
+  - n: 14
+    file: p14_software
+    short: "Software meets silicon"
+    leg: "D"
+    q: "How does a trained model actually get onto the chip and run?"
+    revise: [17_compiler_modes]
+    concepts:
+      - { id: firmware, needs: [ap] }
+      - { id: csr, needs: [register, firmware] }
+      - { id: command-stream, core: true, needs: [npu, csr] }
+      - { id: tiling, core: true, needs: [sram, mac-array] }
+      - { id: compiler-mode, core: true, needs: [command-stream, tiling] }
+      - { id: non-compiler-mode, needs: [compiler-mode] }
+
+  - n: 15
+    file: p15_fixed_point
+    short: "Fixed point"
+    leg: "E"
+    q: "How does a chip with only integers compute your quantized model?"
+    revise: [11_fixed_point]
+    concepts:
+      - { id: fixed-point, core: true, needs: [binary-number, twos-complement] }
+      - { id: q-format, needs: [fixed-point] }
+      - { id: lsb, core: true, needs: [fixed-point] }
+      - { id: rounding-mode, core: true, needs: [lsb] }
+      - { id: saturation, core: true, needs: [overflow, fixed-point] }
+      - { id: requant, core: true, needs: [accumulator, rounding-mode, saturation] }
+      - { id: lut-nonlinear, needs: [rom, requant] }
+
+  - n: 16
+    file: p16_four_models
+    short: "The four models"
+    leg: "E"
+    q: "How do we know the chip computes exactly the right numbers?"
+    revise: [12_the_four_models, 13_comparing_models]
+    concepts:
+      - { id: golden-model, core: true, needs: [testbench] }
+      - { id: qm, core: true, needs: [fixed-point, golden-model] }
+      - { id: c-model, core: true, needs: [qm, requant] }
+      - { id: bit-exact, core: true, needs: [c-model, rtl] }
+      - { id: rrmse, needs: [qm] }
+      - { id: sqnr, needs: [rrmse] }
+      - { id: kernel-boundary, needs: [bit-exact, ofm] }
+      - { id: random-vectors, core: true, needs: [testbench, c-model] }
+      - { id: corner-case, needs: [random-vectors, saturation] }
+
+  - n: 17
+    file: p17_verification
+    short: "Verification"
+    leg: "E"
+    q: "How is a chip proven correct before anyone can hold it?"
+    revise: [14_simulators_and_emulators, 15_verification]
+    concepts:
+      - { id: dv, core: true, needs: [testbench, golden-model] }
+      - { id: scoreboard, needs: [dv] }
+      - { id: coverage, core: true, needs: [dv, random-vectors] }
+      - { id: regression, core: true, needs: [dv, coverage] }
+      - { id: cocotb, needs: [testbench] }
+      - { id: uvm, needs: [scoreboard] }
+      - { id: assertion, needs: [dv] }
+      - { id: formal, needs: [assertion] }
+      - { id: verilator, needs: [simulator] }
+      - { id: dpi, needs: [c-model, simulator] }
+      - { id: systemc, needs: [simulator] }
+      - { id: gate-level-sim, needs: [netlist, simulator] }
+      - { id: emulator, core: true, needs: [simulator, regression] }
+      - { id: fpga-proto, needs: [fpga, emulator] }
+
+  - n: 18
+    file: p18_whole_picture
+    short: "The whole picture"
+    leg: "F"
+    q: "What other kinds of chips exist, and how does the ML team shape this one?"
+    revise: [18_architecture_zoo, 19_codesign, 01_the_room]
+    concepts:
+      - { id: simd, needs: [von-neumann] }
+      - { id: vliw, needs: [von-neumann] }
+      - { id: dataflow, needs: [von-neumann, systolic] }
+      - { id: cgra, needs: [dataflow, fpga] }
+      - { id: pim, needs: [dram, memory-hierarchy] }
+      - { id: cim, needs: [sram, mac] }
+      - { id: neuromorphic, needs: [dataflow] }
+      - { id: wafer-scale, needs: [reticle, yield] }
+      - { id: codesign, core: true, needs: [ppa, requant, bit-exact] }
+
+# The spine: the must-know ideas that everything else hangs on, in pathway order (shown on the pathway map).
+spine: [bit, transistor, logic-gate, combinational, binary-number, mac, clock, register, rtl, verilog, synthesis, critical-path, tapeout, sram, mac-array, fixed-point, bit-exact]

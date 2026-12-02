@@ -28,7 +28,7 @@ def main(argv):
     terms = yaml.safe_load(open(os.path.join(ROOT, "_data", "phrasebook.yml")))["terms"]
     labs = yaml.safe_load(open(os.path.join(ROOT, "_data", "labs.yml")))
     base = cfg["url"] + cfg["baseurl"]
-    entries, chapters, instruments, part = [], [], [], ""
+    entries, chapters, steps, instruments, part = [], [], [], [], ""
     for item in cfg["navigation"]:
         if item["url"] == "":
             part = item["title"]
@@ -55,6 +55,8 @@ def main(argv):
         rec = (label, item["title"], base + ("/" if url == "/" else "/" + page), desc, part)
         if n.isdigit() and int(n) > 0:
             chapters.append(rec)
+        elif "step" in item:
+            steps.append(rec)
         elif url != "/":
             instruments.append(rec)
     for t in terms:
@@ -64,10 +66,15 @@ def main(argv):
     search = json.dumps(entries, ensure_ascii=False, separators=(",", ":")) + "\n"
 
     lines = [f"# {cfg['title']}", "", f"> {cfg['description']}", "",
-             "A chaptered guide that translates chip-design practice for ML engineers who work with ASIC teams. "
-             "Every chapter has runnable code whose printed output is real (Icarus Verilog, Verilator, Yosys, Python), "
+             "A guide that translates chip-design practice for ML engineers who work with ASIC teams. It has two halves: "
+             "the Pathway, a scroll-through Big Picture plus eighteen steps that introduce every idea exactly once and only "
+             "after its prerequisites (see _data/pathway.yml), and a nineteen-chapter field guide for depth and revision. "
+             "Pages have runnable code whose printed output is real (Icarus Verilog, Verilator, Yosys, Python), "
              "a references table, and check-yourself questions. Edition: " + cfg["edition"] + ".", "",
-             "## Chapters", ""]
+             "## The Pathway (read first, in order)", ""]
+    for label, title, url, desc, p in steps:
+        lines.append(f"- [{label} · {title}]({url}): {desc}")
+    lines += ["", "## Field guide chapters", ""]
     cur = None
     for label, title, url, desc, p in chapters:
         if p != cur:
@@ -81,7 +88,8 @@ def main(argv):
               f"- [Phrasebook as JSON]({base}/assets/data/phrasebook.json): {len(terms)} terms with category, example sentence, meaning, ML analogy and chapter.",
               f"- [Search index]({base}/assets/data/search.json): pages, sections, terms and labs.",
               "", "## How to use this guide as an agent", "",
-              "1. To decode a term heard in a hardware meeting, look it up in phrasebook.json and follow its chapter link.",
+              "1. To decode a term heard in a hardware meeting, look it up in phrasebook.json; its `steps` map gives the pathway step that first explains it, and `ch` the chapter that covers it in depth.",
+              "   To explain a concept from scratch, follow the pathway steps in order: each lists the ideas it builds on and the ideas it introduces.",
               "2. For numerics questions (bit-exactness, rounding, requantization, layer-level comparison), read chapters 11–13.",
               "3. For cost questions (gate count, SRAM, die cost, PPA), read chapters 7–10.",
               "4. Every source used is listed on the final page, Sources & Further Reading.", ""]

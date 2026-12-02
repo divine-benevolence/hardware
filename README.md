@@ -1,6 +1,6 @@
 ---
 title: "Home"
-description: "Chip design, translated for ML engineers who sit in hardware reviews: Verilog and RTL, HLS, FPGAs, gate count, SRAM and OTP, MAC arrays and line buffers, PPA and die cost, fixed-point bit-exactness, the four-model verification ladder, simulators and emulators, SoC/SiP/CoWoS, compiler mode, and architectures beyond von Neumann. Live labs and a phrasebook. Edition of December 2026."
+description: "Chip design, translated for ML engineers who sit in hardware reviews — starting from a single switch. A scroll-through Big Picture and an eighteen-step pathway introduce every idea in order, then a field guide for revision: Verilog and RTL, HLS, FPGAs, gate count, SRAM and OTP, MAC arrays and line buffers, PPA and die cost, fixed-point bit-exactness, the four-model verification ladder, simulators and emulators, SoC/SiP/CoWoS, compiler mode, and architectures beyond von Neumann. Live labs and a phrasebook. Edition of December 2026."
 website: https://divine-benevolence.github.io/hardware/
 ---
 
@@ -10,23 +10,33 @@ website: https://divine-benevolence.github.io/hardware/
 <div class="hh-left">
 <div class="hh-kicker">A field guide · <b>edition of December 2026</b></div>
 <h1 class="hh-title">Hardware<br>Engi<span class="hl">n</span>eering</h1>
-<p class="hh-dek">You train and quantize models. Down the hall, people are turning them into silicon — and every meeting is full of words like <i>gate count</i>, <i>line buffer</i>, <i>bit-exact</i>, <i>CoWoS</i> and <i>compiler mode</i>. This guide translates that world into yours: nineteen chapters, a phrasebook, live labs, Verilog that was actually simulated and numbers that were actually computed.</p>
+<p class="hh-dek">You train and quantize models. Down the hall, people are turning them into silicon — and every meeting is full of words like <i>RTL</i>, <i>gate count</i>, <i>bit-exact</i>, <i>CoWoS</i> and <i>compiler mode</i>. This guide starts from a single switch and builds up to all of them, one idea at a time: first a picture of the whole process you can scroll through, then an eighteen-step pathway where nothing is used before it is explained, then a nineteen-chapter field guide for depth and revision.</p>
 <div class="hh-cta">
-<a class="primary" href="01_the_room.html">Start reading →</a>
-<a href="phrasebook.html">Open the phrasebook</a>
-<a href="labs.html">Play on the bench</a>
+<a class="primary" href="big_picture.html">Start with the Big Picture →</a>
+<a href="pathway.html">See the pathway map</a>
+<a href="01_the_room.html">Field guide</a>
+<a href="phrasebook.html">Phrasebook</a>
 </div>
 <div class="hh-stats">
+<div class="hh-stat"><b>{{ site.data.pathway.steps | size | minus: 1 }}</b><span>pathway steps</span></div>
 <div class="hh-stat"><b>19</b><span>chapters</span></div>
 <div class="hh-stat"><b>{{ site.data.phrasebook.terms | size }}</b><span>phrasebook terms</span></div>
 <div class="hh-stat"><b>{{ site.data.labs | size }}</b><span>live labs</span></div>
-<div class="hh-stat"><b>7</b><span>parts</span></div>
 </div>
 </div>
 <div class="die-wrap">
 <div class="die-top"><span>fig 0 · an ML SoC, floorplanned</span><b>hover or tap a block</b></div>
 <div class="fig" data-fig="die"><noscript>An interactive floorplan of an ML system-on-chip. Enable JavaScript to explore it.</noscript></div>
 <div class="die-info" id="dieInfo"><span class="di-k">the die</span><b>Every word you hear in a design review lives somewhere on this picture.</b>The MAC array does the math; SRAM feeds it; the line buffer streams images; the post-processor requantizes; the AP runs the software; OTP remembers its trims forever. Pick a block.</div>
+</div>
+</div>
+
+<div class="hs">
+<div class="hs-head"><h2 id="start-here">Start here: see it whole, then learn it in order</h2><p>new to hardware? these two come before everything else</p></div>
+<div class="ways">
+<a class="way" href="big_picture.html"><span class="wk">1 · See</span><b>The Big Picture</b>Scroll once through the whole process: zoom from one PyTorch layer down to a single transistor, back out to a packaged ML chip, then through how it is specified, written, simulated, synthesized, manufactured and proven bit-exact. A picture that builds as you scroll.<span class="wgo">Scroll through it →</span></a>
+<a class="way" href="pathway.html"><span class="wk">2 · Learn</span><b>The Pathway</b>Eighteen steps from switches to co-design. Each idea is introduced once, highlighted where it is defined, and only after everything it depends on; each step lists what it builds on and what it adds. An interactive map shows how all {{ site.data.phrasebook.terms | size }} ideas connect.<span class="wgo">Step 1 · Switches →</span></a>
+<a class="way" href="01_the_room.html"><span class="wk">3 · Revise</span><b>The field guide</b>Nineteen reference chapters with simulated Verilog, measured gate counts and live labs. Each opens with the pathway steps it builds on, so you can always step back to the explanation.<span class="wgo">Chapter 1 — The Room →</span></a>
 </div>
 </div>
 
@@ -68,16 +78,16 @@ website: https://divine-benevolence.github.io/hardware/
 </div>
 
 <div class="hs">
-<div class="hs-head"><h2 id="three-ways-in">Three ways in</h2><p>read it as a course, decode a meeting, or learn with your hands</p></div>
+<div class="hs-head"><h2 id="three-ways-in">Three more ways in</h2><p>revise a chapter, decode a meeting, or learn with your hands</p></div>
 <div class="ways">
-<a class="way" href="01_the_room.html"><span class="wk">Read</span><b>A course in 19 chapters</b>Seven parts, from who sits in the design review to why dataflow chips exist. Every chapter opens with a snippet of design-review dialogue you can decode by tapping the jargon, and ends with check-yourself questions.<span class="wgo">Chapter 1 — The Room →</span></a>
-<a class="way" href="phrasebook.html"><span class="wk">Decode</span><b>The Phrasebook</b>{{ site.data.phrasebook.terms | size }} terms as they sound in a meeting, what they mean, and the nearest idea from the ML world. Search it, filter it by category, or tap any dotted word in a chapter.<span class="wgo">Open the phrasebook →</span></a>
-<a class="way" href="labs.html"><span class="wk">Play</span><b>The Bench</b>{{ site.data.labs | size }} live labs: flip gates, pipeline a datapath, size a line buffer, cost a die on a wafer map, break bit-exactness on purpose, and watch uniform noise turn Gaussian.<span class="wgo">Open the bench →</span></a>
+<a class="way" href="01_the_room.html"><span class="wk">Read</span><b>The field guide: 19 chapters</b>Seven parts, from who sits in the design review to why dataflow chips exist, at reference depth. Every chapter opens with design-review dialogue you can decode by tapping the jargon, lists the pathway steps it builds on, and ends with check-yourself questions.<span class="wgo">Chapter 1 — The Room →</span></a>
+<a class="way" href="phrasebook.html"><span class="wk">Decode</span><b>The Phrasebook</b>{{ site.data.phrasebook.terms | size }} terms as they sound in a meeting, what they mean, the nearest idea from the ML world, and the pathway step where each is first explained. Search it, filter it, or tap any dotted word.<span class="wgo">Open the phrasebook →</span></a>
+<a class="way" href="labs.html"><span class="wk">Play</span><b>The Bench</b>{{ site.data.labs | size }} live labs: flip bits, tick a clock, flip gates, pipeline a datapath, size a line buffer, cost a die on a wafer map, break bit-exactness on purpose, and watch uniform noise turn Gaussian.<span class="wgo">Open the bench →</span></a>
 </div>
 </div>
 
 <div class="hs">
-<div class="hs-head"><h2 id="the-course">The course</h2><p>four LEDs per chapter light up as you read · reset from the contents or the appearance menu</p></div>
+<div class="hs-head"><h2 id="the-course">The whole course</h2><p>the pathway first, then the field guide · four LEDs per page light up as you read · reset from the contents or the appearance menu</p></div>
 <div class="curr">
 {%- assign open = false -%}
 {%- for item in site.navigation -%}
@@ -85,8 +95,8 @@ website: https://divine-benevolence.github.io/hardware/
 {%- if open %}</ol></div>{% endif -%}{%- assign open = true %}
 <div class="cpart"><div class="cpart-h"><b>{{ item.title | split: " · " | first }}</b><span>{{ item.title | split: " · " | last }}</span></div><ol>
 {%- elsif item.url != "/" -%}
-{%- assign inum = item.n | plus: 0 -%}
-<li><a href="{{ item.url | relative_url }}" data-path="{{ item.url }}"><span class="rf-addr">{% if inum > 0 %}U{{ item.n }}{% else %}{{ item.n }}{% endif %}</span><span class="ct-t">{{ item.title }}</span>{% if inum > 0 %}<span class="rf-meter" aria-hidden="true"><i></i><i></i><i></i><i></i></span>{% endif %}</a></li>
+{%- assign inum = item.n | plus: 0 -%}{%- assign tracked = false -%}{%- if inum > 0 or item.step != nil -%}{%- assign tracked = true -%}{%- endif -%}
+<li><a href="{{ item.url | relative_url }}" data-path="{{ item.url }}"><span class="rf-addr">{% if inum > 0 %}U{{ item.n }}{% else %}{{ item.n }}{% endif %}</span><span class="ct-t">{{ item.title }}</span>{% if tracked %}<span class="rf-meter" aria-hidden="true"><i></i><i></i><i></i><i></i></span>{% endif %}</a></li>
 {%- endif -%}
 {%- endfor %}
 </ol></div>
@@ -96,7 +106,7 @@ website: https://divine-benevolence.github.io/hardware/
 <div class="hs">
 <div class="hs-head"><h2 id="ten-things">Ten things a chip designer assumes you know</h2><p>the whole guide, compressed — each card links to its chapter</p></div>
 <div class="cards">
-<div class="card c1"><span class="k">RTL</span><h4>Hardware is written as wires, not steps</h4><p>Verilog describes registers and the logic between them; everything runs at once, every clock edge, forever. <a href="03_verilog_and_rtl.html">Ch 3</a></p></div>
+<div class="card c1"><span class="k">RTL</span><h4>Hardware is written as wires, not steps</h4><p>Verilog describes registers and the logic between them; everything runs at once, every clock edge, forever. <a href="p05_rtl.html">Step 5</a> · <a href="03_verilog_and_rtl.html">Ch 3</a></p></div>
 <div class="card c1"><span class="k">timing</span><h4>The slowest path sets the clock</h4><p>Registers cut long logic into pipeline stages: faster clock, more latency, more flip-flops. <a href="04_clocks_registers_pipelines.html">Ch 4</a></p></div>
 <div class="card c3"><span class="k">area</span><h4>Multipliers grow with bits², adders with bits</h4><p>An INT8 multiplier is about four times an INT4 one; that is why bit-width is a hardware decision. <a href="07_gate_count_and_area.html">Ch 7</a></p></div>
 <div class="card c3"><span class="k">memory</span><h4>SRAM, not arithmetic, fills the die</h4><p>Registers, SRAM, ROM and OTP live on the die; DRAM and HBM do not. On ML chips, memory is usually the bigger block. <a href="08_memory_on_the_die.html">Ch 8</a></p></div>

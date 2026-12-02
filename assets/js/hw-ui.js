@@ -7,7 +7,8 @@
    ========================================================================== */
 (function () {
   'use strict';
-  var HW = window.HW || { base: '', path: '/', n: '', home: false, chapter: false, chapters: [], paths: [] };
+  var HW = window.HW || { base: '', path: '/', n: '', home: false, chapter: false, step: null, steps: [], chapters: [], paths: [] };
+  var isStep = HW.step !== null && HW.step !== undefined;
   var doc = document.documentElement;
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
@@ -20,6 +21,7 @@
   var here = norm(HW.path);
   var chapterPaths = [];
   (HW.paths || []).forEach(function (p, i) { if (/^\d+$/.test(HW.chapters[i]) && +HW.chapters[i] > 0) chapterPaths.push(norm(p)); });
+  var stepPaths = (HW.steps || []).map(function (f) { return norm('/' + f); });
   window.HWUI = { $: $, $$: $$, store: store };
 
   // ------------------------------------------------------- appearance
@@ -126,7 +128,9 @@
 
   // ---------------------------------------------------- content polish
   var content = $('#content');
-  var chNo = (HW.chapter && HW.n) ? String(+HW.n) : '';
+  var chNo = (HW.chapter && HW.n) ? String(+HW.n) : (isStep ? 'S' + HW.step : '');
+  // a definition on the pathway (<dfn id="c-ID">) opens the same phrasebook card as a dotted term
+  $$('dfn[id^="c-"]').forEach(function (d) { if (!d.hasAttribute('data-t')) d.setAttribute('data-t', d.id.slice(2)); });
   if (content) {
     $$('p', content).forEach(function (p) { if (/^←\s*Back to (the )?(Table of )?Contents/i.test(p.textContent.trim())) p.classList.add('backlink'); });
     $$('blockquote', content).forEach(function (q) { var s = q.querySelector('strong'); if (s && /one-sentence version|in one sentence/i.test(s.textContent)) q.classList.add('dek'); });
@@ -183,11 +187,11 @@
   applyPrefs();
 
   // ------------------------------------------------ phrasebook popovers
-  var pop = $('#termPop'), PB = null, popFor = null;
+  var pop = $('#termPop'), PB = null, PB_STEPS = {}, popFor = null;
   function loadPB(cb) {
     if (PB) return cb();
     fetch(HW.base + '/assets/data/phrasebook.json').then(function (r) { return r.json(); }).then(function (d) {
-      PB = {}; (d.terms || []).forEach(function (t) { PB[t.id] = t; }); cb();
+      PB = {}; (d.terms || []).forEach(function (t) { PB[t.id] = t; }); PB_STEPS = d.steps || {}; cb();
     }).catch(function () { PB = {}; cb(); });
   }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -195,10 +199,14 @@
     loadPB(function () {
       var t = PB[el.getAttribute('data-t')];
       if (!t || !pop) return;
-      var link = t.ch ? (HW.base + '/' + t.ch + '.html' + (t.anchor ? '#' + t.anchor : '')) : '';
+      var st = PB_STEPS[t.id], links = [];
+      if (st && st[1] !== HW.step) links.push('<a href="' + HW.base + '/' + st[0] + '.html#c-' + esc(t.id) + '">First met: pathway step ' + st[1] + ' →</a>');
+      else if (st) links.push('<span class="pp-here">Introduced on this step</span>');
+      if (t.ch && /^\d\d_/.test(t.ch)) links.push('<a href="' + HW.base + '/' + t.ch + '.html">Chapter ' + (+t.ch.slice(0, 2)) + ' →</a>');
+      links.push('<a href="' + HW.base + '/phrasebook.html#' + esc(t.id) + '">Phrasebook</a>');
       pop.innerHTML = '<div class="pp-t">' + esc(t.term) + '<span class="pp-c">' + esc(t.cat) + '</span></div>' +
         '<p class="pp-m">' + esc(t.means) + '</p>' + (t.ml ? '<p class="pp-ml"><b>ML brain</b>' + esc(t.ml) + '</p>' : '') +
-        '<a href="' + HW.base + '/phrasebook.html#' + esc(t.id) + '">Phrasebook entry</a>' + (link ? ' · <a href="' + link + '">Chapter ' + esc(+t.ch.slice(0, 2) || '') + ' →</a>' : '');
+        '<div class="pp-links">' + links.join('') + '</div>';
       pop.hidden = false;
       var r = el.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
       var x = Math.max(8, Math.min(window.innerWidth - pw - 8, r.left + r.width / 2 - pw / 2));
@@ -256,20 +264,27 @@
   var prog = store.get('hw-progress', {});
   function level(p) { var r = prog[p]; if (!r) return 0; if (r.done) return 4; return r.n ? Math.min(3, Math.floor(4 * (r.s || []).length / r.n)) : 0; }
   function paintProgress() {
-    $$('.rf-item a[data-path], .cpart a[data-path]').forEach(function (a) {
+    $$('.st-trace a[data-path]').forEach(function (a) { a.classList.toggle('read', level(norm(a.getAttribute('data-path'))) === 4); });
+    $$('.rf-item a[data-path], .cpart a[data-path], a.rt-step[data-path]').forEach(function (a) {
       var p = norm(a.getAttribute('data-path')), lv = level(p);
       var li = a.closest('.rf-item'); if (li) li.classList.toggle('is-read', lv === 4);
       a.classList.toggle('is-read', lv === 4);
       $$('.rf-meter i', a).forEach(function (c, j) { c.classList.toggle('on', j < lv); });
     });
-    var done = chapterPaths.filter(function (p) { return level(p) === 4; }).length, total = chapterPaths.length;
+    var isDone = function (p) { return level(p) === 4; };
+    var sDone = stepPaths.filter(isDone).length, cDone = chapterPaths.filter(isDone).length;
+    var done = sDone + cDone, total = stepPaths.length + chapterPaths.length;
     ['#rfWord', '#pfWord'].forEach(function (sel) {
       var w = $(sel); if (!w) return; w.innerHTML = '';
-      chapterPaths.forEach(function (p) { var i = document.createElement('i'); var lv = level(p); if (lv === 4) i.className = 'on'; else if (lv > 0) i.className = 'part'; i.title = p.replace('/', ''); w.appendChild(i); });
+      [stepPaths, chapterPaths].forEach(function (list, g) {
+        var row = document.createElement('span'); row.className = g ? 'lw-ch' : 'lw-st';
+        list.forEach(function (p) { var i = document.createElement('i'); var lv = level(p); if (lv === 4) i.className = 'on'; else if (lv > 0) i.className = 'part'; i.title = p.replace('/', ''); row.appendChild(i); });
+        w.appendChild(row);
+      });
     });
-    var rc = $('#rfCount'); if (rc) rc.textContent = done + '/' + total + ' read';
-    var pc = $('#pfCount'); if (pc) pc.textContent = done + ' of ' + total + ' chapters read' + (done === total && total ? ' · taped out!' : '');
-    var mr = $('#markRead'); if (mr) { var d = level(here) === 4; mr.setAttribute('aria-pressed', String(d)); $('.mr-t', mr).textContent = d ? 'Read — mark as unread' : 'Mark chapter as read'; }
+    var rc = $('#rfCount'); if (rc) rc.textContent = 'pathway ' + sDone + '/' + stepPaths.length + ' · guide ' + cDone + '/' + chapterPaths.length;
+    var pc = $('#pfCount'); if (pc) pc.textContent = sDone + ' of ' + stepPaths.length + ' pathway steps · ' + cDone + ' of ' + chapterPaths.length + ' chapters' + (done === total && total ? ' · taped out!' : '');
+    var mr = $('#markRead'); if (mr) { var d = level(here) === 4, what = mr.getAttribute('data-what') || 'chapter'; mr.setAttribute('aria-pressed', String(d)); $('.mr-t', mr).textContent = d ? 'Read — mark as unread' : 'Mark ' + what + ' as read'; }
     document.dispatchEvent(new CustomEvent('hw:progress', { detail: { done: done, total: total } }));
   }
   window.HWUI.level = level; window.HWUI.norm = norm;
@@ -296,7 +311,7 @@
     prog[here] = r; store.set('hw-progress', prog); paintProgress();
   });
 
-  var h2s = (content && HW.chapter) ? $$('h2[id]', content).filter(function (h) { return !h.classList.contains('h-end'); }) : [];
+  var h2s = (content && (HW.chapter || isStep)) ? $$('h2[id]', content).filter(function (h) { return !h.classList.contains('h-end'); }) : [];
   var toc = $('#rfToc'), seen = {};
   if (prog[here] && prog[here].s) prog[here].s.forEach(function (id) { seen[id] = true; });
   if (toc && h2s.length) h2s.forEach(function (h) {
