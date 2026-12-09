@@ -343,6 +343,90 @@
 
   C.fullAdder = function (a, b, c) { var s = a ^ b ^ c, co = (a & b) | (c & (a ^ b)); return { s: s, co: co }; };
 
+  // ------------------------------------------------ Ch 20: shifts and the barrel shifter
+  // code: an n-bit pattern (0 … 2ⁿ−1). op: 'shl' (<<), 'lsr' (>> logical), 'asr' (>>> arithmetic),
+  // 'asr-round' ((x + 2^(s−1)) >>> s, computed one bit wider so the added half cannot overflow).
+  C.shiftOp = function (code, s, op, n) {
+    n = n || 8;
+    var mask = Math.pow(2, n) - 1, x = C.signedOf(code, n), out, exact;
+    if (op === 'shl') { out = (code * Math.pow(2, s)) % (mask + 1); exact = x * Math.pow(2, s); }
+    else if (op === 'lsr') { out = Math.floor(code / Math.pow(2, s)); exact = code / Math.pow(2, s); }
+    else if (op === 'asr') { out = C.codeOf(Math.floor(x / Math.pow(2, s)), n); exact = x / Math.pow(2, s); }
+    else { out = C.codeOf(Math.floor((x + (s ? Math.pow(2, s - 1) : 0)) / Math.pow(2, s)), n); exact = x / Math.pow(2, s); }
+    var value = op === 'lsr' ? out : C.signedOf(out, n);
+    var dropped = op === 'shl' ? Math.floor(code / Math.pow(2, n - s)) : code % Math.pow(2, s);   // the bits that fall off
+    return { code: out, value: value, signed: C.signedOf(out, n), exact: exact, err: value - exact,
+             dropped: dropped, overflow: op === 'shl' && C.signedOf(out, n) !== exact };
+  };
+  C.barrelMuxes = function (n) { return n * Math.round(Math.log2(n)); };
+  C.barrel = function (code, s, n, arith) {   // the word after each layer of an n-bit right-shifting barrel shifter
+    var L = Math.round(Math.log2(n)), cur = code, sign = (code >> (n - 1)) & 1, layers = [code];
+    for (var k = 0; k < L; k++) {
+      if ((s >> k) & 1) { var sh = 1 << k, fill = arith && sign ? ((1 << sh) - 1) << (n - sh) : 0; cur = ((cur >> sh) | fill) & ((1 << n) - 1); }
+      layers.push(cur);
+    }
+    return { out: cur, layers: layers, muxes: C.barrelMuxes(n) };
+  };
+
+  // ------------------------------------------------ Ch 21: a fixed-point MAC
+  // 8-bit signed inputs: x in Q(7−fx).fx, w in Q(7−fw).fw; K equal terms; 8-bit signed output in Q(7−fo).fo.
+  C.fxmac = function (xc, wc, fx, fw, fo, K) {
+    var prod = xc * wc, pf = fx + fw, guard = K > 1 ? Math.ceil(Math.log2(K)) : 0, acc = K * prod;
+    var shift = pf - fo, raw = shift > 0 ? Math.floor((acc + Math.pow(2, shift - 1)) / Math.pow(2, shift)) : acc * Math.pow(2, -shift);
+    var y = Math.max(-128, Math.min(127, raw));
+    return {
+      x: xc / Math.pow(2, fx), w: wc / Math.pow(2, fw), prod: prod, prodFmt: 'Q' + (15 - pf) + '.' + pf, guard: guard, accBits: 16 + guard,
+      acc: acc, accFmt: 'Q' + (15 + guard - pf) + '.' + pf, shift: shift, raw: raw, y: y, sat: y !== raw,
+      yReal: y / Math.pow(2, fo), exact: K * (xc / Math.pow(2, fx)) * (wc / Math.pow(2, fw))
+    };
+  };
+
+  // ------------------------------------------------ Ch 22: valid/ready traffic
+  C.directThroughput = function (p, q) { return p * q / (p + q - p * q); };
+  // Cycle-by-cycle model of Chapter 22's test bench: a producer that offers a new beat with probability p and holds it
+  // until taken; a consumer ready with probability q; between them a wire, the skid buffer or a FIFO of `depth`.
+  C.handshakeSim = function (kind, depth, p, q, n, seed, traceLen) {
+    var rnd = C.rng(seed || 5), sv = 0, sd = 0, mr = 0, sent = 0, got = 0, bad = 0, cyc = 0, trace = [];
+    var mainV = 0, mainD = 0, skidV = 0, skidD = 0, fifo = [];
+    traceLen = traceLen || 0;
+    while (got < n && cyc < 100 * n) {
+      var sr, mv, md;
+      if (kind === 'wire') { sr = mr; mv = sv; md = sd; }
+      else if (kind === 'skid') { sr = skidV ? 0 : 1; mv = mainV; md = mainD; }
+      else { sr = fifo.length < depth ? 1 : 0; mv = fifo.length > 0 ? 1 : 0; md = fifo[0]; }
+      var inF = sv && sr, outF = mv && mr;
+      if (cyc < traceLen) trace.push({ sv: sv, sr: sr, mv: mv, mr: mr, inF: inF, outF: outF, sd: sd, md: md });
+      cyc++;
+      if (inF) sent++;
+      if (outF) { if (md !== got) bad++; got++; }
+      if (kind === 'skid') {
+        if (!mainV || mr) { if (skidV) { mainD = skidD; mainV = 1; skidV = 0; } else { mainD = sd; mainV = sv; } }
+        else if (sv && sr) { skidD = sd; skidV = 1; }
+      } else if (kind === 'fifo') {
+        if (outF) fifo.shift();
+        if (inF) fifo.push(sd);
+      }
+      if (!sv || sr) { if (sent < n && rnd() < p) { sv = 1; sd = sent; } else sv = 0; }
+      mr = rnd() < q ? 1 : 0;
+    }
+    return { got: got, bad: bad, cycles: cyc, throughput: got / cyc, trace: trace };
+  };
+  // Measured in Chapter 22 (Yosys): flip-flops and logic GE of each buffer, 16-bit data
+  C.BUFCOST = { wire: [0, 0], skid: [34, 58], fifo2: [36, 66], fifo4: [71, 160], fifo8: [138, 318], fifo16: [269, 634], fifo32: [528, 1210] };
+
+  // ------------------------------------------------ Ch 25: what unrolling a 16-term dot product costs
+  // Measured in Chapter 25: toy-HLS RTL at each UNROLL factor, simulated against gcc and synthesized by Yosys.
+  C.UNROLL = [
+    { u: 1, cyc: 17, ge: 3424, ff: 70, depth: 82 }, { u: 2, cyc: 9, ge: 5052, ff: 69, depth: 88 },
+    { u: 4, cyc: 5, ge: 8236, ff: 68, depth: 94 }, { u: 8, cyc: 3, ge: 14446, ff: 67, depth: 100 },
+    { u: 16, cyc: 2, ge: 26756, ff: 67, depth: 105 }
+  ];
+  C.UNROLL_HAND = { u: 4, cyc: 5, ge: 8158, ff: 68, depth: 94 };
+  C.unrollCost = function (row, overlap) {   // overlap: hide the start cycle behind the previous call
+    var cyc = overlap ? row.cyc - 1 : row.cyc, area = row.ge + 5.67 * row.ff;   // flip-flops at 5.67 GE (Chapter 7)
+    return { cycles: cyc, area: area, areaTime: area * cyc / 1000, gateDelays: cyc * row.depth };
+  };
+
   if (typeof module !== 'undefined' && module.exports) module.exports = C;
   else root.HWC = C;
 })(typeof window !== 'undefined' ? window : this);

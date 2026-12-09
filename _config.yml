@@ -1,6 +1,6 @@
 title: "Hardware Engineering — A Field Guide for ML Engineers"
 short_title: "Hardware Engineering"
-description: "Chip design, translated for people who train and quantize models — starting from a single switch. A scroll-through big picture and an eighteen-step pathway introduce every idea in order; then a nineteen-chapter field guide for revision: Verilog and RTL, HLS and generators, FPGAs, gate count and SRAM, MAC arrays and line buffers, PPA and die cost, fixed-point bit-exactness, the four-model verification ladder, simulators and emulators, SoC/SiP/CoWoS, compiler mode, and the architectures beyond von Neumann — with live labs and a phrasebook. Edition of December 2026."
+description: "Chip design, translated for people who train and quantize models — starting from a single switch. A scroll-through big picture and an eighteen-step pathway introduce every idea in order; then a twenty-five-chapter field guide for revision: Verilog and RTL, HLS and generators, FPGAs, gate count and SRAM, MAC arrays and line buffers, PPA and die cost, fixed-point bit-exactness, the four-model verification ladder, simulators and emulators, SoC/SiP/CoWoS, compiler mode, the architectures beyond von Neumann, and a block built and verified end to end: shifts and scales, a fixed-point MAC, AXI4-Stream, testbenches and test vectors on Icarus and Verilator, the UVM flow, HLS versus refinement, and SystemC — with live labs and a phrasebook. Edition of December 2026."
 baseurl: "/hardware"
 url: "https://divine-benevolence.github.io"
 repo: "https://github.com/divine-benevolence/hardware"
@@ -48,7 +48,7 @@ exclude:
 
 # Navigation. Entries with url "" are part headers. The Pathway comes first: `step` marks a
 # pathway page (its concepts are listed in _data/pathway.yml) and `n` is drawn as S00..S18.
-# Field-guide chapters follow: `n` is the chapter number (drawn as a chip designator U01..U19);
+# Field-guide chapters follow: `n` is the chapter number (drawn as a chip designator U01..U25);
 # letters mark instruments. The LAST entry is always "Sources & Further Reading" — see CLAUDE.md.
 navigation:
   - { title: "Home", url: "/", n: "00" }
@@ -105,6 +105,13 @@ navigation:
   - { title: "Field guide VII · Architecture & Co-design", url: "" }
   - { title: "Beyond von Neumann: The Zoo", url: "/18_architecture_zoo", n: "18" }
   - { title: "Co-Design: Your Quantizer Is a Spec", url: "/19_codesign", n: "19" }
+  - { title: "Field guide VIII · Build & Verify a Block", url: "" }
+  - { title: "Shifts & Scales: Dividing by Moving Wires", url: "/20_shift_and_scale", n: "20" }
+  - { title: "Build a Fixed-Point MAC Unit", url: "/21_mac_unit", n: "21" }
+  - { title: "Streaming Interfaces: Valid, Ready & AXI4-Stream", url: "/22_streaming_interfaces", n: "22" }
+  - { title: "Testbench, DUT & Test Vectors", url: "/23_testbench_dut_vectors", n: "23" }
+  - { title: "The UVM Flow", url: "/24_uvm_flow", n: "24" }
+  - { title: "From C to RTL: HLS, Refinement & SystemC", url: "/25_c_to_rtl_and_systemc", n: "25" }
   - { title: "Instruments", url: "" }
   - { title: "The Phrasebook", url: "/phrasebook", n: "P" }
   - { title: "The Bench (labs)", url: "/labs", n: "L" }

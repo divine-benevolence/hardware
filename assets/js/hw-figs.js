@@ -576,6 +576,354 @@
     }, 'Click a node.');
   };
 
+  // ============================================================== Ch 20 (and Step 3): shifts
+  F.shifts = function (el) {
+    var st = { code: 0x9C, s: 2, op: 'asr' };
+    var btn = function (a, v, lab) { return '<button type="button" class="lb" data-' + a + '="' + v + '">' + lab + '</button>'; };
+    el.innerHTML = '<div class="fig-ctl"><span>kind</span>' + btn('op', 'shl', '&lt;&lt; left') + btn('op', 'lsr', '&gt;&gt; logical') + btn('op', 'asr', '&gt;&gt;&gt; arithmetic') +
+      '<span>by</span>' + [1, 2, 3, 4, 5, 6, 7].map(function (k) { return btn('s', k, String(k)); }).join('') + '</div><div class="fig-svg"></div>';
+    var out = el.querySelector('.fig-svg');
+    function sg(c) { return c >= 128 ? c - 256 : c; }
+    function draw() {
+      var c = st.code, s = st.s, op = st.op, res, W = 680, H = 236, x0 = 150, cw = 46, sv = '', i;
+      res = op === 'shl' ? (c << s) & 255 : op === 'lsr' ? c >> s : (sg(c) >> s) & 255;
+      var cx = function (bit) { return x0 + (7 - bit) * cw; };
+      sv += t(20, 46, 'x', 'lg') + t(20, 64, 'unsigned ' + c, 'sm') + t(20, 78, 'signed ' + sg(c), 'sm');
+      for (i = 7; i >= 0; i--) { var b = (c >> i) & 1; sv += '<g class="hot" data-bit="' + i + '">' + r(cx(i), 30, cw - 8, 38, b ? 'acb' : 'bx', 5) + t(cx(i) + (cw - 8) / 2, 54, String(b), 'lg mid') + '</g>'; }
+      for (i = 7; i >= 0; i--) {
+        var from = op === 'shl' ? i - s : i + s, ob = (res >> i) & 1, fillBit = from < 0 || from > 7;
+        sv += r(cx(i), 160, cw - 8, 38, fillBit ? 'k3' : ob ? 'acb' : 'bx', 5) + t(cx(i) + (cw - 8) / 2, 184, String(ob), 'lg mid');
+        if (!fillBit) sv += p('M' + (cx(from) + (cw - 8) / 2) + ' 70 L' + (cx(i) + (cw - 8) / 2) + ' 158', 'ln');
+      }
+      for (i = 0; i < 8; i++) {   // the bits that fall off, drawn faint beside the result
+        var lost = op === 'shl' ? i > 7 - s : i < s;
+        if (!lost) continue;
+        var gx = op === 'shl' ? x0 - (i - (7 - s)) * cw : x0 + (8 + (s - 1 - i)) * cw;
+        if (gx < 70 || gx > W - 40) continue;
+        sv += '<rect x="' + gx + '" y="160" width="' + (cw - 8) + '" height="38" rx="5" class="ln2 dash"/>' + t(gx + (cw - 8) / 2, 184, String((c >> i) & 1), 'mid sm');
+      }
+      var name = op === 'shl' ? 'x << ' + s : op === 'lsr' ? 'x >> ' + s : 'x >>> ' + s;
+      sv += t(20, 176, name, 'lg') + t(20, 194, 'unsigned ' + res, 'sm') + t(20, 208, 'signed ' + sg(res), 'sm');
+      var why = op === 'shl' ? 'left: zeros fill the right; ' + s + ' bit' + (s > 1 ? 's' : '') + ' fall off the top. Value × 2^' + s + ', if it still fits.'
+        : op === 'lsr' ? 'logical right: zeros fill the left. Right for unsigned numbers; a negative number comes out positive.'
+        : 'arithmetic right: copies of the sign bit fill the left, so the sign survives. Value ÷ 2^' + s + ', rounded down.';
+      sv += t(20, 228, why, 'ui');
+      sv += t(x0 + 8 * cw + 4, 54, '← click a bit', 'sm');
+      out.innerHTML = svg(W, H, sv, 'An 8-bit value and its shifted copy');
+      el.querySelectorAll('[data-op]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-op') === op); });
+      el.querySelectorAll('[data-s]').forEach(function (b) { b.classList.toggle('on', +b.getAttribute('data-s') === s); });
+    }
+    el.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-op],[data-s],[data-bit]'); if (!b) return;
+      if (b.hasAttribute('data-op')) st.op = b.getAttribute('data-op');
+      else if (b.hasAttribute('data-s')) st.s = +b.getAttribute('data-s');
+      else st.code ^= 1 << +b.getAttribute('data-bit');
+      draw();
+    });
+    draw();
+  };
+
+  // ============================================================== Ch 20: the barrel shifter
+  F.barrel = function (el) {
+    var st = { s: 5, arith: true, pick: 0, code: 0x9C };
+    el.innerHTML = '<div class="fig-ctl"><span>shift amount bits</span><button type="button" class="lb" data-k="2">s₂ · by 4</button><button type="button" class="lb" data-k="1">s₁ · by 2</button><button type="button" class="lb" data-k="0">s₀ · by 1</button>' +
+      '<button type="button" class="lb" data-a="1">arithmetic (sign fill)</button><b class="br-s"></b></div><div class="fig-svg"></div>';
+    var out = el.querySelector('.fig-svg');
+    function draw() {
+      var W = 700, H = 392, x0 = 120, cw = 66, sv = '', rows = [st.code], sign = (st.code >> 7) & 1, k, j;
+      for (k = 0; k < 3; k++) { var prev = rows[k], sh = 1 << k, on = (st.s >> k) & 1, nx = 0; for (j = 0; j < 8; j++) { var src = on ? j + sh : j, b = src > 7 ? (st.arith ? sign : 0) : (prev >> src) & 1; nx |= b << j; } rows.push(nx); }
+      var X = function (bit) { return x0 + (7 - bit) * cw + 24; }, Y = function (row) { return 40 + row * 96; };
+      // the traced path, from the picked output bit back to the input bit it came from
+      var path = [st.pick], cur = st.pick;
+      for (k = 2; k >= 0; k--) { cur = (st.s >> k) & 1 ? cur + (1 << k) : cur; path.unshift(cur); }
+      for (var row = 0; row < 4; row++) {
+        sv += t(20, Y(row) + 18, row === 0 ? 'input' : row === 3 ? 'output' : 'after layer ' + row, 'sm');
+        for (j = 7; j >= 0; j--) {
+          var bb = (rows[row] >> j) & 1, hit = path[row] === j;
+          sv += '<g' + (row === 3 ? ' class="hot" data-pick="' + j + '"' : '') + '>' + r(X(j) - 15, Y(row), 30, 26, hit ? 'acb' : bb ? 'k4' : 'bx', 4) + t(X(j), Y(row) + 18, String(bb), 'h mid') + '</g>';
+        }
+        if (row < 3) {
+          var sh2 = 1 << row, on2 = (st.s >> row) & 1;
+          sv += t(20, Y(row) + 60, 'layer ' + (row + 1) + ': ' + (on2 ? 'shift by ' + sh2 : 'pass'), (on2 ? 'acc ' : '') + 'sm');
+          for (j = 7; j >= 0; j--) {
+            var my = Y(row) + 46;
+            sv += r(X(j) - 13, my, 26, 18, 'bx', 3) + t(X(j), my + 13, 'mux', 'sm mid');
+            var srcS = j + sh2, traced = path[row + 1] === j;
+            sv += p('M' + X(j) + ' ' + (Y(row) + 26) + ' L' + X(j) + ' ' + my, !on2 ? (traced ? 'ac' : 'ln') : 'ln2');
+            if (srcS <= 7) sv += p('M' + X(srcS) + ' ' + (Y(row) + 26) + ' L' + (X(j) + 8) + ' ' + my, on2 ? (traced ? 'ac' : 'ln') : 'ln2');
+            else if (on2) sv += t(X(j) + 12, my - 4, st.arith ? 'sign' : '0', 'sm');
+            sv += p('M' + X(j) + ' ' + (my + 18) + ' L' + X(j) + ' ' + Y(row + 1), traced ? 'ac' : 'ln');
+          }
+        }
+      }
+      sv += t(20, H - 6, '3 layers × 8 muxes = 24 muxes make every shift from 0 to 7. Click an output bit to trace where it came from.', 'ui');
+      out.innerHTML = svg(W, H, sv, 'An 8-bit barrel shifter: three layers of muxes');
+      el.querySelectorAll('[data-k]').forEach(function (b) { b.classList.toggle('on', !!((st.s >> +b.getAttribute('data-k')) & 1)); });
+      el.querySelector('[data-a]').classList.toggle('on', st.arith);
+      el.querySelector('.br-s').textContent = 'shift by ' + st.s;
+    }
+    el.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-k],[data-a],[data-pick]'); if (!b) return;
+      if (b.hasAttribute('data-k')) st.s ^= 1 << +b.getAttribute('data-k');
+      else if (b.hasAttribute('data-a')) st.arith = !st.arith;
+      else st.pick = +b.getAttribute('data-pick');
+      draw();
+    });
+    draw();
+  };
+
+  // ============================================================== Ch 21 (and Step 15): the fixed-point MAC
+  F.fxmac = function (el) {
+    var W = 720, H = 264, s = '';
+    function ribbon(x, y, bits, ib, lab, sub, cls, key) {   // ib = integer bits incl. sign; the dot is the binary point
+      var w = Math.min(13, 150 / bits), g = '<g class="hot" data-k="' + key + '">' + r(x - 6, y - 18, bits * w + 12, 52, 'bk', 6);
+      for (var i = 0; i < bits; i++) g += r(x + i * w, y, w - 1.5, 16, cls, 2);
+      g += '<circle cx="' + (x + ib * w - .8) + '" cy="' + (y + 20) + '" r="2.4" class="acf"/>';
+      return g + t(x, y - 6, lab, 'h') + t(x, y + 30, sub, 'sm') + '</g>';
+    }
+    s += ribbon(16, 40, 8, 4, 'x · INT8', 'Q3.4: 4 fraction bits', 'k1', 'x');
+    s += ribbon(16, 150, 8, 1, 'w · INT8', 'Q0.7: 7 fraction bits', 'k1', 'w');
+    s += '<g class="hot" data-k="mul">' + '<circle cx="160" cy="105" r="20" class="k4"/>' + t(160, 111, '×', 'lg mid') + '</g>';
+    s += arrow(124, 56, 146, 92) + arrow(124, 160, 146, 120);
+    s += ribbon(200, 98, 16, 5, 'x·w · 16 bits', 'Q4.11 · exact', 'k4', 'prod');
+    s += arrow(180, 105, 196, 105);
+    s += '<g class="hot" data-k="acc">' + r(410, 70, 140, 70, 'k4', 8) + t(480, 92, '+  and  acc', 'h mid') + t(480, 110, '24 bits: 16 + 8 guard', 'sm mid') + t(480, 126, 'Q12.11 · K ≤ 256, exact', 'sm mid') + '</g>';
+    s += arrow(358, 105, 408, 105) + p('M480 140 V160 H430 V142', 'ln') + t(455, 174, 'feedback', 'sm mid');
+    s += '<g class="hot" data-k="rnd">' + r(574, 40, 130, 34, 'k6', 6) + t(639, 61, '+ 64  (half an LSB)', 'sm mid') + '</g>';
+    s += '<g class="hot" data-k="shift">' + r(574, 88, 130, 34, 'k6', 6) + t(639, 109, '>>> 7: drop 7 bits', 'sm mid') + '</g>';
+    s += '<g class="hot" data-k="sat">' + r(574, 136, 130, 34, 'k3', 6) + t(639, 157, 'saturate to INT8', 'sm mid') + '</g>';
+    s += arrow(550, 90, 572, 60) + arrow(639, 74, 639, 86) + arrow(639, 122, 639, 134) + arrow(639, 170, 639, 184);
+    s += ribbon(588, 202, 8, 4, 'y · INT8', 'Q3.4 again', 'acb', 'y');
+    s += t(16, 256, 'The point moves, the bits don’t: × adds fraction bits, + needs guard bits, and the one rounding happens at the end.', 'ui');
+    el.innerHTML = svg(W, H, s, 'A fixed-point MAC: Q3.4 times Q0.7, a 24-bit accumulator, round, shift and saturate');
+    hot(el, {
+      x: '<b>Activation x, Q3.4.</b> An INT8 code whose last 4 bits are fraction: code 21 means 21/16 = 1.3125. Range −8 … 7.9375 in steps of 1/16.',
+      w: '<b>Weight w, Q0.7.</b> An INT8 code with 7 fraction bits: code 64 means 64/128 = 0.5. Range −1 … 0.992.',
+      mul: '<b>The multiplier.</b> It multiplies the integer codes and knows nothing about binary points: 21 × 64 = 1344. 8 × 8 bits gives a 16-bit product, always exact.',
+      prod: '<b>Product, Q4.11.</b> Fraction bits add (4 + 7 = 11), so 1344 means 1344/2048 = 0.65625 = 1.3125 × 0.5. No rounding has happened yet.',
+      acc: '<b>Accumulator with guard bits.</b> Adding K products can grow the sum by log₂K bits. 8 extra (guard) bits make 24, so up to 256 terms can never overflow. Every step is exact integer addition.',
+      rnd: '<b>Round half up.</b> Add half of the last kept bit, 2⁶ = 64, before shifting, so the shift rounds to nearest instead of always down. A tie (exactly half) goes up.',
+      shift: '<b>Arithmetic shift right by 7.</b> Drops 11 − 4 = 7 fraction bits to get back to Q3.4. It has to be <code>&gt;&gt;&gt;</code> on a signed value: a logical shift would turn negative sums into large positive ones.',
+      sat: '<b>Saturate.</b> If the result doesn’t fit in INT8, clamp it to 127 or −128 instead of letting it wrap to the wrong sign.',
+      y: '<b>Output y, Q3.4.</b> One rounding and one clamp for the whole dot product — the only places the hardware and the exact maths can differ.'
+    }, 'Click a part: the dot under each word marks its binary point.');
+  };
+
+  // ============================================================== Ch 22: valid/ready through a chain
+  F.handshake = function (el) {
+    var skid = [false, false, false];
+    el.innerHTML = '<div class="fig-ctl"><span>skid buffer at</span><button type="button" class="lb" data-b="0">A → B</button><button type="button" class="lb" data-b="1">B → C</button><button type="button" class="lb" data-b="2">C → out</button><b class="hs-n"></b></div><div class="fig-svg"></div>';
+    var out = el.querySelector('.fig-svg');
+    function draw() {
+      var W = 720, H = 236, s = '', xs = [20, 206, 392], sw = 110;
+      s += t(10, 20, 'valid and data flow right →', 'sm') + t(W - 10, 20, '← ready flows left', 'sm end');
+      for (var k = 0; k < 3; k++) s += box(xs[k], 60, sw, 70, 'stage ' + 'ABC'[k], 'holds one item', 'k4', 's' + k);
+      s += box(578, 60, 120, 70, 'consumer', 'drives m_ready', 'k2', 'cons');
+      // Stages 0..2 (A, B, C). A ready path starts at the consumer or at a skid buffer's registered ready and runs left,
+      // through combinational stages, until it reaches the next skid buffer. Skids at boundaries 0 and 1 split the chain;
+      // a skid at boundary 2 only registers the consumer's ready.
+      var cuts = [-1], segOf = [], segLen = [], i;
+      for (i = 0; i < 2; i++) if (skid[i]) cuts.push(i);
+      cuts.push(2);
+      for (var c = 1; c < cuts.length; c++) for (i = cuts[c - 1] + 1; i <= cuts[c]; i++) { segOf[i] = c; segLen[c] = cuts[c] - cuts[c - 1]; }
+      var longest = Math.max.apply(null, segLen.filter(function (v) { return v != null; }));
+      for (i = 0; i < 3; i++) {
+        var xa = xs[i] + sw, xb = i < 2 ? xs[i + 1] : 578, hotPath = segLen[segOf[i]] === longest;
+        s += arrow(xa, 82, xb - 2, 82) + t((xa + xb) / 2, 76, 'valid·data', 'sm mid');
+        if (skid[i]) s += '<g class="hot" data-k="skid">' + r(xa + 6, 120, xb - xa - 12, 34, 'acb', 5) + t((xa + xb) / 2, 136, 'skid', 'sm mid') + t((xa + xb) / 2, 148, 'registered ready', 'sm mid') + '</g>';
+        s += arrow(xb - 2, 110, xa + 2, 110, hotPath ? 'ac' : 'ln') + t((xa + xb) / 2, 104, 'ready', 'sm mid' + (hotPath ? ' acc' : ''));
+      }
+      var msg = !skid.some(Boolean) ? 'Without skid buffers, m_ready ripples back through all three stages in the same clock cycle: one long combinational path.'
+        : longest === 3 ? 'The output skid registers the consumer’s ready, but its own ready still ripples through all three stages. Cut the chain in the middle too.'
+        : 'The longest ready path (accent) now crosses ' + longest + ' stage' + (longest > 1 ? 's' : '') + ' in one cycle: each skid buffer starts a new path from a register.';
+      s += t(10, 186, msg, 'ui');
+      s += t(10, 206, 'Every stage: ready_in = !valid || ready_out, so its ready depends on the next one’s in the same cycle.', 'sm');
+      s += t(10, 222, 'A skid buffer: two data registers (34 flip-flops, 58 GE at 16 bits, measured above), no loss of throughput.', 'sm');
+      out.innerHTML = svg(W, H, s, 'Valid forward, ready backward through three pipeline stages');
+      el.querySelectorAll('[data-b]').forEach(function (b) { b.classList.toggle('on', skid[+b.getAttribute('data-b')]); });
+      el.querySelector('.hs-n').textContent = skid.filter(Boolean).length + ' of 3';
+      hot(el, {
+        s0: '<b>A pipeline stage.</b> It can accept a new item if it is empty or if its own item is leaving this cycle: <code>ready_in = !valid_out || ready_out</code>. That makes its ready depend combinationally on the next stage’s ready.',
+        s1: '<b>A pipeline stage.</b> Same rule as every stage — which is why one stall at the end must reach every stage in the same cycle unless something registers ready.',
+        s2: '<b>The last stage.</b> Its ready depends directly on the consumer’s m_ready.',
+        cons: '<b>The consumer.</b> When it drops ready, every full stage behind it must hold its data in the same cycle (rule 1: hold until taken).',
+        skid: '<b>Skid buffer.</b> Its ready comes from a flip-flop. When the downstream stalls, the one beat already in flight “skids” into a spare register, so the stall reaches upstream one cycle later without losing data — and the long ready path is cut here.'
+      }, 'Toggle skid buffers; click a block.');
+    }
+    el.querySelector('.fig-ctl').addEventListener('click', function (e) { var b = e.target.closest('[data-b]'); if (!b) return; var k = +b.getAttribute('data-b'); skid[k] = !skid[k]; draw(); });
+    draw();
+  };
+
+  // ============================================================== Ch 23: one set of vectors, many benches
+  F.benches = function (el) {
+    var W = 720, H = 300, s = '';
+    s += box(20, 30, 150, 54, 'Golden model', 'C or Python, the spec', 'k6', 'gold');
+    s += box(20, 120, 150, 40, 'stim.hex', 'inputs, one per line', 'k3', 'stim') + box(20, 176, 150, 40, 'expect.hex', 'answers', 'k3', 'exp');
+    s += arrow(95, 84, 95, 118) + p('M170 57 H186 V196 H172', 'ln') + arrow(186, 196, 172, 196);
+    s += r(214, 20, 330, 220, 'bk', 10) + t(226, 38, 'testbench', 'sm');
+    s += box(230, 60, 90, 46, 'driver', '$readmemh', 'k1', 'drv') + box(340, 52, 90, 62, 'DUT', 'the RTL', 'k4', 'dut') + box(450, 60, 80, 46, 'monitor', '', 'k1', 'mon');
+    s += box(340, 150, 190, 44, 'checker', 'compare with expect.hex', 'k3', 'chk');
+    s += arrow(170, 140, 228, 84) + arrow(320, 83, 338, 83) + arrow(430, 83, 448, 83) + arrow(490, 106, 470, 148) + arrow(172, 205, 338, 180);
+    s += box(230, 130, 90, 34, 'watchdog', '', 'bx', 'wd');
+    s += t(570, 38, 'runs unchanged on', 'sm');
+    [['icarus', 'Icarus Verilog', 'k2'], ['verilator', 'Verilator', 'k2'], ['cocotb', 'cocotb (Python)', 'k2'], ['tester', 'the chip tester', 'k5']].forEach(function (b, i) { s += box(570, 48 + i * 46, 136, 36, b[1], '', b[2], b[0]); s += p('M544 ' + (66 + i * 46) + ' H568', 'ln2 dash'); });
+    s += box(214, 252, 330, 38, 'DPI-C bench: the testbench calls the C model directly', '', 'k6', 'dpi');
+    s += p('M20 70 H10 V271 H212', 'ln dash');
+    el.innerHTML = svg(W, H, s, 'Test vectors from the golden model feed one testbench on many simulators');
+    hot(el, {
+      gold: '<b>Golden model.</b> The spec as code — the bit-accurate C or Python model. It writes the inputs and the expected answers once.',
+      stim: '<b>Stimulus vectors.</b> One input per line, in hex, read by <code>$readmemh</code>. End the file with a newline: Verilator 5.020 silently drops an unterminated last line.',
+      exp: '<b>Expected vectors.</b> The golden model’s answers for the same inputs, in the same order.',
+      drv: '<b>Driver.</b> Plays one vector per cycle (or per handshake) onto the DUT’s input pins.',
+      dut: '<b>DUT, the device under test.</b> The RTL, and nothing else: the bench is everything around it.',
+      mon: '<b>Monitor.</b> Watches the output pins and collects each result as it appears.',
+      chk: '<b>Checker.</b> Compares each result with the next expected vector and counts mismatches. Exact equality: the design is bit-exact or it is wrong.',
+      wd: '<b>Watchdog.</b> Ends the simulation after a time limit, so a hang becomes a failure instead of a stuck regression.',
+      icarus: '<b>Icarus Verilog.</b> Event-driven, four-state, compiles in milliseconds: good for debugging.',
+      verilator: '<b>Verilator.</b> Compiles the design and bench to C++; seconds to build, about ten times faster on this block, two-state. Also the best free linter.',
+      cocotb: '<b>cocotb.</b> The same vectors driven from Python — the ML team’s natural habitat.',
+      tester: '<b>The chip tester.</b> After manufacture, the same vectors (as scan and functional patterns) check real silicon.',
+      dpi: '<b>DPI-C.</b> Instead of reading files, a SystemVerilog bench calls the C model as a function for every input, so it can generate unlimited random tests and check them on the fly.'
+    }, 'Click a box.');
+  };
+
+  // ============================================================== Ch 24 (and Step 17): the UVM tree
+  F.uvmtree = function (el) {
+    var W = 720, H = 364, s = '';
+    var N = {
+      test: [290, 12, 140, 34, 'test', 'WithCorners', 'k6'], env: [290, 66, 140, 34, 'env', 'the environment', 'k6'],
+      inp: [20, 126, 230, 34, 'input agent', 'active', 'k1'], out: [270, 126, 150, 34, 'output agent', '', 'k1'], sb: [440, 126, 150, 34, 'scoreboard', '', 'k3'], cov: [606, 126, 100, 34, 'coverage', '', 'k2'],
+      sqr: [20, 186, 70, 34, 'sequencer', '', 'bx'], drv: [100, 186, 70, 34, 'driver', '', 'bx'], mon: [180, 186, 70, 34, 'monitor', '', 'bx'],
+      rdy: [270, 186, 70, 34, 'ready drv', '', 'bx'], omon: [350, 186, 70, 34, 'monitor', '', 'bx'], fin: [440, 186, 70, 34, 'in FIFO', '', 'bx'], fout: [520, 186, 70, 34, 'out FIFO', '', 'bx']
+    };
+    var kids = { test: ['env'], env: ['inp', 'out', 'sb', 'cov'], inp: ['sqr', 'drv', 'mon'], out: ['rdy', 'omon'], sb: ['fin', 'fout'] };
+    Object.keys(kids).forEach(function (a) { var A = N[a]; kids[a].forEach(function (b) { var B = N[b]; s += p('M' + (A[0] + A[2] / 2) + ' ' + (A[1] + A[3]) + ' V' + (A[1] + A[3] + 10) + ' H' + (B[0] + B[2] / 2) + ' V' + B[1], 'ln2'); }); });
+    Object.keys(N).forEach(function (k) { var b = N[k]; s += box(b[0], b[1], b[2], b[3], b[4], b[5], b[6], k); });
+    s += box(20, 246, 110, 30, 'sequences', '', 'k5', 'seq') + arrow(55, 246, 55, 222);
+    s += box(150, 316, 300, 38, 'DUT  ·  AXI4-Stream MAC', '', 'k4', 'dut');
+    s += arrow(128, 220, 230, 314) + arrow(260, 314, 205, 222) + arrow(298, 220, 330, 314) + arrow(400, 314, 372, 222);
+    s += p('M225 220 V232 H470 V222', 'ac dash') + p('M395 220 V244 H560 V222', 'ac dash') + p('M240 220 V256 H662 V162', 'ac dash');
+    s += t(600, 286, 'accent dashes:', 'sm') + t(600, 300, 'analysis ports', 'sm acc');
+    el.innerHTML = svg(W, H, s, 'A UVM testbench as a tree of components');
+    hot(el, {
+      test: '<b>Test.</b> The top of the tree. It builds the environment, sets configuration, picks the sequences, and may override component types through the factory. Tests differ; the environment doesn’t.',
+      env: '<b>Environment.</b> Holds the agents, the scoreboard and coverage, and connects them in its connect phase. Reused unchanged by every test.',
+      inp: '<b>Input agent (active).</b> Sequencer + driver + monitor for one interface: everything needed to drive and watch an AXI4-Stream input. Reusable on any block with that interface.',
+      out: '<b>Output agent.</b> Drives only TREADY (randomly, to create backpressure) and monitors the results.',
+      sb: '<b>Scoreboard.</b> Buffers input and output transactions in analysis FIFOs, computes the expected result from each input with the reference model, and compares in order.',
+      cov: '<b>Coverage collector.</b> Subscribes to the input monitor and records which bins were hit: short and long dot products, signs, saturation in both directions.',
+      sqr: '<b>Sequencer.</b> Hands items from running sequences to the driver, one at a time, arbitrating if several sequences run at once.',
+      drv: '<b>Driver.</b> Turns each transaction into pin activity, following the protocol: hold each beat until ready, idle at random.',
+      mon: '<b>Monitor.</b> Only watches. Samples the pins every clock edge, rebuilds whole transactions from accepted beats, and broadcasts each one on its analysis port.',
+      rdy: '<b>Ready driver.</b> Drives m_tready at random — the consumer’s backpressure.',
+      omon: '<b>Output monitor.</b> Captures each result that the DUT hands over (TVALID and TREADY both high) and broadcasts it.',
+      fin: '<b>Analysis FIFO.</b> Queues the transactions the input monitor broadcasts until the scoreboard compares them.',
+      fout: '<b>Analysis FIFO.</b> Queues the DUT’s results.',
+      seq: '<b>Sequences.</b> Generate transactions — 300 random dot products, or the corner cases — without knowing anything about pins or clocks. The part that changes most from test to test.',
+      dut: '<b>DUT.</b> The RTL. Drivers write its inputs; monitors read its pins. Nothing else in the tree touches it.'
+    }, 'Click a component.');
+  };
+
+  // ============================================================== Ch 24: the UVM phases
+  F.uvmphases = function (el) {
+    var PH = [
+      ['build', 'Create children and read configuration, top-down: a parent decides which children exist (and the factory may swap their types) before they are built.', 'down'],
+      ['connect', 'Connect ports to exports — drivers to sequencers, monitors to scoreboard FIFOs — bottom-up, once every component exists.', 'up'],
+      ['end_of_elaboration', 'Last adjustments and the printed topology. The tree is complete and wired.', 'all0'],
+      ['start_of_simulation', 'Final setup just before time starts: banners, opening files.', 'all0'],
+      ['run', 'Simulated time flows. Every component’s run phase starts at once as a concurrent thread: drivers drive, monitors watch, the test starts its sequences. The phase ends when every objection has been dropped.', 'run'],
+      ['extract', 'Gather the results: drain FIFOs, collect coverage.', 'all0'],
+      ['check', 'Judge them: the scoreboard compares every output with its expected value and counts lost results.', 'sb'],
+      ['report', 'Print the results and the coverage holes.', 'sb'],
+      ['final', 'Close files, last words. Then the simulation ends.', 'all0']
+    ], cur = 0;
+    el.innerHTML = '<div class="fig-ctl"><button type="button" class="lb" data-d="-1">◀ previous</button><button type="button" class="lb" data-d="1">next phase ▶</button><b class="up-n"></b></div><div class="fig-svg"></div>';
+    var out = el.querySelector('.fig-svg');
+    var T = [['test', 0, 360, ''], ['env', 1, 360, 'test'], ['inp', 2, 132, 'env'], ['out', 2, 326, 'env'], ['sb', 2, 470, 'env'], ['cov', 2, 600, 'env'], ['sqr', 3, 60, 'inp'], ['drv', 3, 132, 'inp'], ['mon', 3, 204, 'inp'], ['rdy', 3, 290, 'out'], ['omon', 3, 362, 'out'], ['fifos', 3, 470, 'sb']];
+    var SHORT = { end_of_elaboration: 'end of elab.', start_of_simulation: 'start of sim.' };
+    function draw() {
+      var W = 720, H = 300, s = '', ph = PH[cur], i;
+      PH.forEach(function (q, k) {
+        var x = 10 + k * 78, w = 74;
+        s += r(x, 10, w, 30, k === cur ? 'acb' : q[0] === 'run' ? 'k4' : 'bx', 5) + t(x + w / 2, 29, SHORT[q[0]] || q[0], 'sm mid');
+      });
+      s += p('M' + (10 + 4 * 78) + ' 48 H' + (10 + 5 * 78 - 4), 'ac') + t(10 + 4.5 * 78, 60, 'simulated time passes only here', 'sm mid acc');
+      s += t(10, 60, '0 time', 'sm') + t(W - 10, 60, '0 time', 'sm end');
+      T.forEach(function (n) {   // tree edges first
+        if (!n[3]) return;
+        var par = T.filter(function (m) { return m[0] === n[3]; })[0];
+        s += p('M' + par[2] + ' ' + (82 + par[1] * 44 + 28) + ' V' + (82 + par[1] * 44 + 36) + ' H' + n[2] + ' V' + (82 + n[1] * 44), 'ln2');
+      });
+      T.forEach(function (n) {
+        var y = 82 + n[1] * 44, lvl = n[1], order = ph[2] === 'down' ? lvl + 1 : ph[2] === 'up' ? 4 - lvl : 0;
+        var active = ph[2] === 'down' || ph[2] === 'up' || ph[2] === 'run' || (ph[2] === 'sb' && (n[0] === 'sb' || n[0] === 'cov' || n[0] === 'test')) || (ph[2] === 'all0');
+        var cls = ph[2] === 'run' ? 'acb' : active ? 'k4' : 'bx';
+        s += r(n[2] - 34, y, 68, 28, cls, 5) + t(n[2], y + 18, n[0], 'sm mid');
+        if (order) s += '<circle cx="' + (n[2] + 32) + '" cy="' + (y + 2) + '" r="9" class="acb"/>' + t(n[2] + 32, y + 6, String(order), 'sm mid');
+      });
+      if (ph[2] === 'run') s += t(360, 270, 'all components run concurrently · the test holds an objection while its sequences run', 'sm mid acc');
+      s += t(10, 292, ph[2] === 'down' ? 'numbers: the order, level by level — parents first' : ph[2] === 'up' ? 'numbers: the order, level by level — children first' : '', 'sm');
+      out.innerHTML = svg(W, H, s, 'The UVM phases');
+      note(el, '<b>' + ph[0] + ' phase.</b> ' + ph[1]);
+      el.querySelector('.up-n').textContent = (cur + 1) + ' of ' + PH.length;
+    }
+    el.querySelector('.fig-ctl').addEventListener('click', function (e) { var b = e.target.closest('[data-d]'); if (!b) return; cur = (cur + +b.getAttribute('data-d') + PH.length) % PH.length; draw(); });
+    draw();
+  };
+
+  // ============================================================== Ch 25 (and Step 16): two routes from C to RTL
+  F.c2rtl = function (el) {
+    var W = 720, H = 300, s = '';
+    s += box(260, 12, 200, 44, 'C model', 'the algorithm, bit-accurate', 'k6', 'c');
+    s += '<g class="hot" data-k="direct">' + r(20, 76, 320, 168, 'bk', 10) + t(34, 96, 'direct: high-level synthesis', 'h') + '</g>';
+    s += '<g class="hot" data-k="indirect">' + r(380, 76, 320, 168, 'bk', 10) + t(394, 96, 'indirect, general: refinement', 'h') + '</g>';
+    s += box(40, 108, 280, 34, 'C++ written for HLS + pragmas', 'fixed widths, fixed loop bounds', 'k1', 'direct');
+    s += box(40, 152, 280, 34, 'HLS tool', 'schedule · allocate · bind', 'k4', 'direct');
+    s += box(40, 196, 280, 34, 'RTL, generated', '', 'acb', 'direct');
+    s += box(400, 108, 280, 34, 'architecture, chosen by people', 'pipeline, widths, ports', 'k1', 'indirect');
+    s += box(400, 152, 280, 34, 'faster timed models (optional)', 'rough, then exact cycles', 'k2', 'indirect');
+    s += box(400, 196, 280, 34, 'RTL, written by hand', '', 'acb', 'indirect');
+    s += arrow(300, 56, 180, 106) + arrow(420, 56, 540, 106);
+    s += arrow(180, 142, 180, 150) + arrow(180, 186, 180, 194) + arrow(540, 142, 540, 150) + arrow(540, 186, 540, 194);
+    s += '<g class="hot" data-k="vec">' + r(220, 258, 280, 34, 'k3', 6) + t(360, 279, 'same test vectors · bit-exact check', 'h mid') + '</g>';
+    s += p('M180 230 V275 H218', 'ac dash') + p('M540 230 V275 H502', 'ac dash');
+    el.innerHTML = svg(W, H, s, 'Two routes from a C model to RTL');
+    hot(el, {
+      c: '<b>The C model.</b> Written first, usually by the algorithm or ML team: exactly what the block computes, in the integer arithmetic of the hardware.',
+      direct: '<b>Direct: HLS.</b> The C <i>is</i> the design. A tool schedules its operations into clock cycles, decides how many multipliers to build, and writes the RTL. You steer with pragmas (unroll, pipeline, II). It needs C written for hardware — fixed-width types, fixed loop bounds, no dynamic memory — and works best on regular datapaths.',
+      indirect: '<b>Indirect: refinement, the general method.</b> The C is the <i>spec</i>. People choose the architecture, may try it in faster timed models, and write the RTL by hand. Works for anything, including control-heavy blocks, and gives full control over area and timing. The C never becomes the RTL; it becomes its answer key.',
+      vec: '<b>The common check.</b> Whichever route made it, the RTL is run on the same test vectors as the C model and must match bit for bit. That comparison is what makes either route trustworthy.'
+    }, 'Click a route or the check.');
+  };
+
+  // ============================================================== Ch 25: the refinement ladder
+  F.refine = function (el) {
+    var W = 720, H = 330, s = '';
+    var L = [
+      ['alg', 'Untimed algorithm', 'NumPy / PyTorch, float', 'k6', 'fastest: a GPU'],
+      ['bit', 'Bit-accurate C model', 'integer, exact rounding', 'k6', '~10⁹ MACs/s on a CPU'],
+      ['lt', 'Loosely-timed model', 'SystemC: transactions + delays', 'k2', '~10⁷ cycles/s'],
+      ['ca', 'Cycle-accurate model', 'every cycle, every stall', 'k2', 'slower'],
+      ['rtl', 'RTL', 'Verilog: every wire, every edge', 'k4', '~10⁵ cycles/s (Verilator, a block)'],
+      ['gates', 'Gates', 'the synthesized netlist', 'k5', 'slowest']
+    ];
+    L.forEach(function (l, i) {
+      var y = 12 + i * 52, x = 40 + i * 34;
+      s += box(x, y, 300, 40, l[1], l[2], l[3], l[0]) + t(x + 312, y + 25, l[4], 'sm');
+      if (i) s += arrow(x - 18, y - 12, x - 4, y + 4, 'ln') + t(x - 22, y - 2, i === 1 ? 'tolerance' : 'bit-exact', 'sm end' + (i === 1 ? '' : ' acc'));
+    });
+    s += t(W - 10, 320, 'each step: same vectors, checked against the level above', 'sm end acc');
+    el.innerHTML = svg(W, H, s, 'The refinement ladder');
+    hot(el, {
+      alg: '<b>Untimed algorithm.</b> What the block computes, in floating point. For an ML block, the PyTorch layer. Checked against: nothing — it is the reference. For: deciding what to build.',
+      bit: '<b>Bit-accurate C model.</b> The same computation in the hardware’s integer arithmetic, with its rounding and saturation. Checked against the algorithm with a tolerance (that is quantization error); from here down, every comparison is exact. For: the spec and the golden model.',
+      lt: '<b>Loosely-timed model.</b> The architecture as SystemC modules exchanging whole transactions, with a delay annotated on each. Checked bit-exactly against the C model; its timing is an estimate. For: architecture studies, and software development long before RTL.',
+      ca: '<b>Cycle-accurate model.</b> Exactly how many cycles everything takes, stalls and backpressure included — often the RTL itself wrapped by <code>verilator --sc</code>. For: performance numbers you can quote.',
+      rtl: '<b>RTL.</b> The design itself, written by hand (or partly by HLS), linted and verified with testbenches and UVM against the same vectors.',
+      gates: '<b>Gates.</b> The netlist after synthesis, checked against the RTL by equivalence checking and some gate-level simulation.'
+    }, 'Click a level.');
+  };
+
   // ============================================================== PATHWAY figures
   // Step 1: a CMOS inverter you can switch
   F.inverter = function (el) {

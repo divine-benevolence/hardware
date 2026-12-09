@@ -65,5 +65,5 @@ A neural-network layer is a pile of dot products. A dot product is a sequence of
 <div class="ways">
 <a class="way" href="pathway.html"><span class="wk">Map</span><b>See the route</b>All eighteen steps, the must-know ideas, and an interactive map of which idea depends on which.<span class="wgo">The pathway map →</span></a>
 <a class="way" href="p01_switches.html"><span class="wk">Learn</span><b>Start at Step 1</b>Bits, voltages and transistors. Nothing assumed; every later idea is built on this one.<span class="wgo">Step 1 · Switches →</span></a>
-<a class="way" href="01_the_room.html"><span class="wk">Revise</span><b>Already know it?</b>The nineteen field-guide chapters are reference material. Each one lists the pathway steps that teach its ideas.<span class="wgo">Field guide, Chapter 1 →</span></a>
+<a class="way" href="01_the_room.html"><span class="wk">Revise</span><b>Already know it?</b>The twenty-five field-guide chapters are reference material. Each one lists the pathway steps that teach its ideas.<span class="wgo">Field guide, Chapter 1 →</span></a>
 </div>
