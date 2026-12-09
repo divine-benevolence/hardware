@@ -1,6 +1,6 @@
 ---
 title: "The Pathway: Route & Concept Map"
-description: "The map of the pathway: eighteen steps in six legs, the must-know ideas everything rests on, and an interactive concept map of all 155 ideas in the guide — click any idea to see every idea it depends on and every idea it unlocks."
+description: "The map of the pathway: eighteen steps in six legs, the must-know ideas everything rests on, and an interactive concept map of all 171 ideas in the guide — click any idea to see every idea it depends on and every idea it unlocks."
 wide: true
 ---
 
@@ -25,7 +25,7 @@ wide: true
 
 1. **See it whole first.** [The Big Picture](big_picture.md) is a scroll-through picture of the entire process, from one PyTorch layer down to a transistor and back out to a packaged, verified chip. Read it once without trying to remember anything.
 2. **Then walk the steps in order.** Each step opens with two panels: *Built on* lists the earlier ideas it uses, each linking back to where it was explained; *New in this step* lists what it introduces. A new idea is highlighted where it is defined. Each step ends with an overheard sentence you can now decode, check-yourself questions, and a bridge to the next step.
-3. **Then use the field guide for depth and revision.** The nineteen chapters after the pathway go deeper, with more code, numbers and labs. Each one names the steps it builds on, and every dotted term in them opens a card that links back to the step where it was introduced.
+3. **Then use the field guide for depth and revision.** The twenty-five chapters after the pathway go deeper, with more code, numbers and labs. Each one names the steps it builds on, and every dotted term in them opens a card that links back to the step where it was introduced.
 
 ## The spine: ideas everything else hangs on
 

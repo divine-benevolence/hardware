@@ -18,7 +18,7 @@ to a transistor and back out to a packaged chip, then through how it is made and
 card explains its labels in plain words and links to the step that teaches them. Then **the Pathway**: eighteen steps
 in six legs (switch to circuit; describing hardware; making it real; building an ML chip; getting the numbers right;
 the whole picture). Every concept is introduced exactly once, only after the concepts it needs (`_data/pathway.yml`).
-The nineteen field-guide chapters follow for depth and revision.
+The twenty-five field-guide chapters follow for depth and revision.
 
 ### Step skeleton
 
@@ -114,7 +114,7 @@ No inline `style=""` in content. Raw HTML blocks must not contain blank lines. U
 - **The appearance menu opens from an icon-only paint-palette button** (no text label) whose four paint dots take the current accent and palette.
 - **Type:** Source Serif 4 (prose), IBM Plex Sans (headings, UI), IBM Plex Mono (code, labels).
 - **Signature pieces:** reading progress is a 16-cycle clock waveform under the bar; chapter numbers are drawn as an IC
-  package whose top pins spell the number in binary (designator U01…U19); the contents is a “pin-out” with a 4-LED meter
+  package whose top pins spell the number in binary (designator U01…U25); the contents is a “pin-out” with a 4-LED meter
   per chapter; section numbers carry a square-wave glyph; figures sit on schematic plates with corner ticks; the home page
   is an interactive die floorplan.
 - **Read tracking:** a section counts as read when its end scrolls into view; stored in `localStorage['hw-progress']`.

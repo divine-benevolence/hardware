@@ -467,6 +467,143 @@
     o.run();
   };
 
+  // ---------------------------------------------------------------- Ch 20: shift an 8-bit word
+  function bitRow(code, y, label, opts) {   // 8 bit cells, MSB on the left; opts.fill = indices drawn as fill bits
+    var h = tx(4, y + 19, label, 'sm'), o2 = opts || {};
+    for (var i = 7; i >= 0; i--) {
+      var x = 70 + (7 - i) * 34, b = (code >> i) & 1, cls = (o2.fill && o2.fill.indexOf(i) !== -1) ? 'k3' : b ? 'acb' : 'bx';
+      h += rc(x, y, 30, 28, cls, 4) + tx(x + 15, y + 19, String(b), 'h mid');
+    }
+    return h;
+  }
+  LABS.shifter = function (el) {
+    var o = frame(el, 'Shift an 8-bit number', 'Pick a value, an amount and a kind of shift. A shift by a constant costs no gates — only wiring — so everything you see here is free in hardware except the rounding adder.');
+    o.range('x', 'value x (INT8)', -128, 127, 1, -102);
+    o.range('s', 'shift amount s', 0, 7, 1, 2);
+    o.select('op', 'kind', [['asr', 'x >>> s   arithmetic right (floor)'], ['asr-round', '(x + 2^(s−1)) >>> s   round half up'], ['lsr', 'x >> s   logical right'], ['shl', 'x << s   left']], 'asr');
+    o.run = function () {
+      var code = C.codeOf(o.v.x, 8), s = o.v.s, op = o.v.op, r = C.shiftOp(code, s, op, 8), fill = [], i;
+      if (op === 'shl') for (i = 0; i < s; i++) fill.push(i); else for (i = 0; i < s; i++) fill.push(7 - i);
+      var h = bitRow(code, 6, 'x = ' + o.v.x) + bitRow(r.code, 84, 'result', { fill: fill });
+      for (i = 0; i < 8; i++) {   // where each input bit lands
+        var to = op === 'shl' ? i + s : i - s;
+        if (to < 0 || to > 7) continue;
+        h += '<path d="M' + (85 + (7 - i) * 34) + ' 36 L' + (85 + (7 - to) * 34) + ' 82" class="ln"/>';
+      }
+      var droppedTxt = s ? (op === 'shl' ? 'top ' + s + ' bit' + (s > 1 ? 's' : '') + ' fall off' : 'low ' + s + ' bit' + (s > 1 ? 's' : '') + ' fall off: ' + (r.dropped >>> 0).toString(2).padStart(s, '0')) : 'nothing moves';
+      h += tx(70, 132, droppedTxt, 'sm') + tx(70, 146, s ? (op === 'shl' ? 'zeros fill the right' : op === 'lsr' ? 'zeros fill the left' : 'copies of the sign bit fill the left (green)') : '', 'sm');
+      o.vis.innerHTML = svgW(350, 152, h);
+      var exactTxt = op === 'shl' ? o.v.x + ' × 2^' + s + ' = ' + r.exact : (op === 'lsr' ? code : o.v.x) + ' / 2^' + s + ' = ' + fmt(r.exact, 4);
+      o.readout([['result bits', (r.code >>> 0).toString(2).padStart(8, '0')], ['result', String(r.value), 'hl'], ['exact', exactTxt], ['error', op === 'shl' ? (r.overflow ? 'overflow' : '0') : fmt(r.err, 4)]]);
+      var msg;
+      if (op === 'lsr' && o.v.x < 0) msg = 'A logical shift treats the bits as unsigned (' + code + '), so a negative number comes out large and positive. For signed values use <code>&gt;&gt;&gt;</code> on a signed operand.';
+      else if (op === 'shl' && r.overflow) msg = o.v.x + ' × 2^' + s + ' = ' + r.exact + ' does not fit in 8 bits: the top bits fell off and the result wrapped to ' + r.signed + '. Widen the result first, or saturate.';
+      else if (op === 'asr' && r.err !== 0) msg = 'An arithmetic right shift rounds <b>down</b> (towards −∞): the error is between −1 and 0, never positive, so it adds up as a bias over many values.';
+      else if (op === 'asr-round' && s) msg = 'Adding half (2^' + (s - 1) + ' = ' + Math.pow(2, s - 1) + ') before the shift turns the floor into round half up. The error now stays within ±½, and it costs one small adder.';
+      else msg = 'This shift is exact: no 1-bits fell off.';
+      o.say(msg);
+    };
+    o.run();
+  };
+
+  // ---------------------------------------------------------------- Ch 21: the fixed-point MAC
+  LABS.fxmac = function (el) {
+    var o = frame(el, 'A fixed-point MAC, format by format', 'x and w are INT8 codes; their formats say where the binary point is. The product and the accumulator are exact — only the point moves — and all the rounding and clamping happens once, at the end.');
+    var q = function (f) { return function (v) { return 'Q' + (7 - v) + '.' + v; }; };
+    o.range('xc', 'x code', -128, 127, 1, 21);
+    o.range('fx', 'x format', 0, 7, 1, 4, q());
+    o.range('wc', 'w code', -128, 127, 1, 64);
+    o.range('fw', 'w format', 0, 7, 1, 7, q());
+    o.range('k', 'terms K (all equal to x·w)', 0, 10, 1, 0, function (v) { return String(Math.pow(2, v)); });
+    o.range('fo', 'output format', 0, 7, 1, 4, q());
+    o.run = function () {
+      var K = Math.pow(2, o.v.k), m = C.fxmac(o.v.xc, o.v.wc, o.v.fx, o.v.fw, o.v.fo, K), h = '';
+      var lane = function (y, bits, frac, label, val, cls) {
+        var w = Math.min(11, 176 / bits), x0 = 84, s2 = tx(2, y + 13, label, 'sm');
+        for (var b2 = 0; b2 < bits; b2++) s2 += rc(x0 + b2 * w, y, w - 1.2, 18, cls, 1.5);
+        var px = x0 + (bits - frac) * w - 0.6;
+        if (frac > 0 && frac < bits) s2 += '<path d="M' + px + ' ' + (y - 3) + ' V' + (y + 21) + '" class="ac"/>';
+        s2 += tx(x0 + bits * w + 6, y + 13, val, 'sm');
+        return s2;
+      };
+      h += lane(8, 8, o.v.fx, 'x  Q' + (7 - o.v.fx) + '.' + o.v.fx, fmt(m.x, 4), 'k1');
+      h += lane(34, 8, o.v.fw, 'w  Q' + (7 - o.v.fw) + '.' + o.v.fw, fmt(m.w, 4), 'k1');
+      h += lane(60, 16, o.v.fx + o.v.fw, 'x·w ' + m.prodFmt, String(m.prod), 'k4');
+      h += lane(86, m.accBits, o.v.fx + o.v.fw, 'acc ' + m.accFmt, String(m.acc), 'k4');
+      h += lane(112, 8, o.v.fo, 'y  Q' + (7 - o.v.fo) + '.' + o.v.fo, fmt(m.yReal, 4), m.sat ? 'k3' : 'acb');
+      h += tx(2, 150, 'accent line = binary point · acc has ' + m.guard + ' guard bit' + (m.guard === 1 ? '' : 's'), 'sm');
+      o.vis.innerHTML = svgW(350, 156, h);
+      o.readout([
+        ['product', m.prod + ' in ' + m.prodFmt], ['accumulator', m.accBits + ' bits (16 + ' + m.guard + ' guard)'],
+        ['rescale', m.shift > 0 ? '(acc + 2^' + (m.shift - 1) + ') >>> ' + m.shift : m.shift === 0 ? 'none' : '<< ' + (-m.shift)],
+        ['y code', String(m.y) + (m.sat ? ' (saturated)' : ''), 'hl'], ['y value', fmt(m.yReal, 4)], ['exact K·x·w', fmt(m.exact, 4)]
+      ]);
+      var step = Math.pow(2, -o.v.fo);
+      o.say(m.sat ? 'The exact result, ' + fmt(m.exact, 4) + ', is outside what ' + 'Q' + (7 - o.v.fo) + '.' + o.v.fo + ' can hold (' + fmt(-128 * step, 4) + ' … ' + fmt(127 * step, 4) + '), so the output clamps to ' + m.y + '. Without saturation it would have wrapped to ' + (((m.raw + 128) % 256 + 256) % 256 - 128) + '.'
+        : m.shift > 0 ? 'Dropping ' + m.shift + ' fraction bits with round half up leaves an error of at most half an output step (' + fmt(step / 2, 4) + '). Here it is ' + fmt(m.yReal - m.exact, 4) + '.'
+        : 'The output has at least as many fraction bits as the product, so nothing is rounded away: the point only moves.');
+    };
+    o.run();
+  };
+
+  // ---------------------------------------------------------------- Ch 22: valid/ready traffic
+  LABS.handshake = function (el) {
+    var o = frame(el, 'Valid, ready and a buffer between them', 'A producer offers a new beat with probability p each cycle and holds it until it is taken; a consumer is ready with probability q. Every beat is numbered and checked for order at the far end. 20,000 beats per run, same random seed each time.');
+    var pct = function (v) { return Math.round(v * 100) + ' %'; };
+    o.range('p', 'producer has data (p)', 0.05, 1, 0.05, 0.5, pct);
+    o.range('q', 'consumer ready (q)', 0.05, 1, 0.05, 0.5, pct);
+    o.select('buf', 'between them', [['wire', 'a wire (direct)'], ['skid', 'skid buffer'], ['fifo2', 'FIFO, 2 deep'], ['fifo4', 'FIFO, 4 deep'], ['fifo8', 'FIFO, 8 deep'], ['fifo16', 'FIFO, 16 deep'], ['fifo32', 'FIFO, 32 deep']], 'wire');
+    o.run = function () {
+      var b = o.v.buf, kind = b.indexOf('fifo') === 0 ? 'fifo' : b, depth = kind === 'fifo' ? +b.slice(4) : 0;
+      var r = C.handshakeSim(kind, depth, o.v.p, o.v.q, 20000, 7, 24), direct = C.directThroughput(o.v.p, o.v.q), ideal = Math.min(o.v.p, o.v.q);
+      var h = '', W = 350, bar = function (y, v, lab, cls) { return tx(2, y + 13, lab, 'sm') + rc(110, y, 200 * v, 18, cls, 3) + tx(114 + 200 * v, y + 13, fmt(v, 3), 'sm'); };
+      h += bar(4, r.throughput, 'measured', 'acb') + bar(26, direct, 'direct pq/(p+q−pq)', 'bx') + bar(48, ideal, 'ideal min(p, q)', 'k2');
+      var rows = [['s_valid', 'sv'], ['s_ready', 'sr'], ['m_valid', 'mv'], ['m_ready', 'mr']], cw = 11;
+      h += tx(2, 86, 'first ' + r.trace.length + ' cycles · filled = high · accent = beat moved', 'sm');
+      rows.forEach(function (rw, i) {
+        var y = 94 + i * 18;
+        h += tx(2, y + 11, rw[0], 'sm');
+        r.trace.forEach(function (c, k) {
+          var on = c[rw[1]], moved = (i < 2 && c.inF) || (i >= 2 && c.outF);
+          h += rc(60 + k * cw, y, cw - 2, 13, moved ? 'acb' : on ? 'k4' : 'bx', 2);
+        });
+      });
+      o.vis.innerHTML = svgW(W, 168, h);
+      var cost = C.BUFCOST[b];
+      o.readout([['throughput', fmt(r.throughput, 3) + ' /cycle', 'hl'], ['direct formula', fmt(direct, 3)], ['ideal', fmt(ideal, 3)],
+        ['delivered in order', r.got + ' of 20000' + (r.bad ? ', ' + r.bad + ' bad' : '')], ['cost, 16-bit data', cost[0] + ' flip-flops · ' + cost[1] + ' GE']]);
+      var gap = ideal - r.throughput;
+      o.say(kind === 'wire' ? 'With nothing between them, a beat moves only when both sides are willing in the same cycle, so the link loses ' + fmt(ideal - direct, 3) + ' beats per cycle against the ideal.'
+        : gap < 0.01 ? 'This buffer is deep enough for this traffic: the link runs within 1 % of min(p, q).'
+        : 'The buffer absorbs short mismatches; ' + fmt(gap, 3) + ' beats per cycle are still lost to longer runs of stalls. Try a deeper FIFO — and watch the flip-flops double.');
+    };
+    o.run();
+  };
+
+  // ---------------------------------------------------------------- Ch 25: unroll factor
+  LABS.unroll = function (el) {
+    var o = frame(el, 'Unroll a dot product', 'The measured cost of each version from this chapter (toy HLS at UNROLL = 1 … 16, and the hand-written 4-lane design), with area × time as the figure of merit: total gates, flip-flops at 5.67 GE, times cycles per call. Lower is better.');
+    o.range('i', 'UNROLL factor', 0, 4, 1, 2, function (v) { return String(C.UNROLL[v].u); });
+    o.check('ov', 'hide the start cycle (overlap calls)', false);
+    o.run = function () {
+      var row = C.UNROLL[o.v.i], c = C.unrollCost(row, o.v.ov), all = C.UNROLL.map(function (r2) { return C.unrollCost(r2, o.v.ov).areaTime; });
+      var hand = C.unrollCost(C.UNROLL_HAND, o.v.ov), mx = Math.max.apply(null, all.concat([hand.areaTime])), best = all.indexOf(Math.min.apply(null, all)), h = '';
+      C.UNROLL.forEach(function (r2, k) {
+        var x = 6 + k * 57, hgt = 110 * all[k] / mx;
+        h += rc(x, 130 - hgt, 44, hgt, k === o.v.i ? 'acb' : k === best ? 'k2' : 'bx', 3) + tx(x + 22, 125 - hgt, fmt(all[k], 1), 'sm mid') + tx(x + 22, 144, 'U=' + r2.u, 'sm mid');
+      });
+      var hx = 6 + 5 * 57, hh = 110 * hand.areaTime / mx;
+      h += rc(hx, 130 - hh, 44, hh, 'k5', 3) + tx(hx + 22, 125 - hh, fmt(hand.areaTime, 1), 'sm mid') + tx(hx + 22, 144, 'hand', 'sm mid');
+      h += tx(2, 162, 'kGE × cycles per call' + (o.v.ov ? ' · start cycle hidden' : '') + ' · green = lowest', 'sm');
+      o.vis.innerHTML = svgW(350, 168, h);
+      o.readout([['multipliers', String(row.u)], ['cycles per call', String(c.cycles)], ['logic GE', String(row.ge)], ['flip-flops', String(row.ff)],
+        ['logic depth', row.depth + ' gates'], ['area × time', fmt(c.areaTime, 1) + ' kGE·cycles', 'hl'], ['time per call', c.gateDelays + ' gate delays']]);
+      o.say(o.v.ov ? 'With the start cycle hidden, each doubling of lanes halves the cycles exactly, and since the fixed parts (accumulator, control, flip-flops) are shared, the widest version wins: the best factor moves to ' + C.UNROLL[best].u + '. Real HLS tools pipeline calls for this reason.'
+        : 'Each call spends one cycle starting. That is 1 cycle in ' + C.UNROLL[0].cyc + ' at UNROLL=1 but 1 in 2 at UNROLL=16, so area × time is lowest in the middle, at UNROLL=' + C.UNROLL[best].u + '. Logic depth also grows with the lanes (' + C.UNROLL[0].depth + ' → ' + C.UNROLL[4].depth + ' gates), so the wide versions also need a slower clock.');
+    };
+    o.run();
+  };
+
   function boot() {
     document.querySelectorAll('.lab[data-lab]').forEach(function (el) {
       var f = LABS[el.getAttribute('data-lab')];
