@@ -1,6 +1,6 @@
 ---
 title: "Step 13 — SoC & Package: The Chip Around It"
-description: "Pathway step 13. The NPU shares a die with a CPU cluster (the AP), memory controllers and IO: a system-on-chip assembled from IP blocks, joined by a network-on-chip and AXI, and connected to the outside world through PHYs. Then the package: system-in-package, chiplets, interposers, through-silicon vias, CoWoS and UCIe."
+description: "Pathway step 13. The NPU shares a die with a CPU cluster (the AP), memory controllers and IO: a system-on-chip assembled from IP blocks, joined by a network-on-chip, AXI and AXI4-Stream, and connected to the outside world through PHYs. Then the package: system-in-package, chiplets, interposers, through-silicon vias, CoWoS and UCIe."
 ---
 
 [← Back to Contents](./README.md)
@@ -28,6 +28,15 @@ The main CPU cluster is the <dfn id="c-ap">application processor</dfn> (AP): a g
 The blocks talk to each other, and above all to memory, over an on-die communication fabric. In large SoCs this is a <dfn id="c-noc">network-on-chip</dfn> (NoC): a small packet-switched network of routers and links, like a miniature datacenter network on the die. Its <span class="term" data-t="bandwidth">bandwidth</span> and its contention, when several blocks want memory at once, can slow the NPU as surely as slow DRAM does.
 
 For blocks from different vendors to plug into the same fabric they need a common interface. The most widely used one is <dfn id="c-axi">AXI</dfn>, part of Arm's AMBA standard. It defines separate channels for read and write addresses and data, plus a handshake so either side can pause the other. "The NPU's DMA is an AXI master" means the NPU's DMA engine starts its own reads and writes on that interface.
+
+Every full-AXI transfer carries an address, which suits reading and writing memory. Many blocks, though, just pass a stream along: a camera to the image processor, or a DMA engine to the accelerator's input FIFO. For them, AMBA has an address-free member of the family. <dfn id="c-axi-stream">AXI4-Stream</dfn> is Step 12's <span class="term" data-t="valid-ready">valid/ready handshake</span> with standard signal names:
+
+- `TVALID` and `TREADY`, the handshake. One transfer, called a *beat*, happens at each clock edge where both are high. The specification spells out both promises: once `TVALID` is high it must stay high until the beat is taken, and the sender must not wait for `TREADY` before raising `TVALID`.
+- `TDATA`, the data, a whole number of bytes wide.
+- `TLAST`, which marks the last beat of a packet: the end of an image row, of a tile, or of a dot product.
+- optional extras: `TKEEP` and `TSTRB` say which bytes of a beat are real, `TID` and `TDEST` route streams, and `TUSER` carries anything else the designer needs.
+
+Because every vendor's block uses the same names and rules, a stream from one company's DMA plugs straight into another company's accelerator. Chapter 22 builds a MAC with AXI4-Stream ports and tests it against a sender and receiver that stall at random.
 
 At the edge of the die, digital signals have to become real electrical signals on package pins: DRAM interfaces at several gigabits per second per pin, PCIe links, camera inputs. The circuit that does this is a <dfn id="c-phy">PHY</dfn> (physical layer). It is a mixed analog-digital block, almost always licensed IP, that sits right at the die's edge because it needs the pins.
 
@@ -69,7 +78,7 @@ Chiplets from different companies need a common die-to-die link, just as IP bloc
 <div class="recap"><span class="rk">So far</span>
 <ol>
 <li>An <b>SoC</b> puts a whole system on one die, assembled from <b>IP</b> blocks; the <b>AP</b> runs the OS and drives the NPU.</li>
-<li>A <b>NoC</b> joins the blocks; <b>AXI</b> is the common interface; <b>PHYs</b> turn data into pin signals.</li>
+<li>A <b>NoC</b> joins the blocks; <b>AXI</b> is the common interface, and <b>AXI4-Stream</b> its address-free, valid/ready member for data streams; <b>PHYs</b> turn data into pin signals.</li>
 <li>A <b>package</b> protects the die and fans out its connections; a <b>SiP</b> holds several dies as one component.</li>
 <li><b>Chiplets</b> split designs too big (or too low-yield) for one die.</li>
 <li>An <b>interposer</b> wires dies side by side; <b>TSVs</b> go through silicon; <b>CoWoS</b> puts logic and HBM on a silicon interposer; <b>UCIe</b> standardises die-to-die links.</li>
@@ -77,13 +86,14 @@ Chiplets from different companies need a common die-to-die link, just as IP bloc
 
 ## Checkpoint: now you can decode this
 
-<div class="overheard"><span class="oh-k">Overheard in the design review</span><p class="oh-q">“The edge part is one <b data-t="soc">SoC</b>: the <b data-t="ap">AP</b> boots Linux and kicks the NPU over <b data-t="axi">AXI</b> on the <b data-t="noc">NoC</b>; the DDR <b data-t="phy">PHY</b> is licensed <b data-t="ip">IP</b>, and the LPDDR rides along as a <b data-t="sip">SiP</b> in the same <b data-t="package">package</b>. The datacenter part is two <b data-t="chiplet">chiplets</b> joined by <b data-t="ucie">UCIe</b>, with eight HBM stacks — <b data-t="tsv">TSVs</b> all the way down — on a <b data-t="cowos">CoWoS</b> <b data-t="interposer">interposer</b>.”</p><span class="oh-who">— a product architect, comparing two chips</span></div>
+<div class="overheard"><span class="oh-k">Overheard in the design review</span><p class="oh-q">“The edge part is one <b data-t="soc">SoC</b>: the <b data-t="ap">AP</b> boots Linux and kicks the NPU over <b data-t="axi">AXI</b> on the <b data-t="noc">NoC</b>, and the camera pixels stream straight into it over <b data-t="axi-stream">AXI4-Stream</b> with <code>TLAST</code> on every row; the DDR <b data-t="phy">PHY</b> is licensed <b data-t="ip">IP</b>, and the LPDDR rides along as a <b data-t="sip">SiP</b> in the same <b data-t="package">package</b>. The datacenter part is two <b data-t="chiplet">chiplets</b> joined by <b data-t="ucie">UCIe</b>, with eight HBM stacks — <b data-t="tsv">TSVs</b> all the way down — on a <b data-t="cowos">CoWoS</b> <b data-t="interposer">interposer</b>.”</p><span class="oh-who">— a product architect, comparing two chips</span></div>
 
 ## Key Takeaways
 
 - A system-on-chip holds a whole computer on one die (CPU cluster, NPU, GPU, ISP, DSP, memory controllers, IO), assembled from IP blocks.
 - The application processor (AP) is the main CPU cluster: it runs the OS and driver and controls the NPU.
 - Blocks connect through a network-on-chip using standard interfaces such as AXI; PHYs drive the high-speed signals at the die's edge.
+- AXI4-Stream is the standard valid/ready stream: TVALID, TREADY, TDATA and TLAST, with no addresses, so stream blocks from different vendors plug together.
 - A package protects the die and fans its tiny connections out to the board; a SiP holds several dies as one component.
 - Chiplets beat the reticle limit and improve yield (two 400 mm² dies cost ~1.6× less silicon than one 800 mm² die) at the cost of die-to-die links.
 - Interposers wire dies side by side (2.5D), TSVs pass through silicon, CoWoS combines a logic die and HBM on a silicon interposer, and UCIe standardises chiplet links.
@@ -91,6 +101,7 @@ Chiplets from different companies need a common die-to-die link, just as IP bloc
 ## Check Yourself
 
 <details class="check"><summary>What is the difference between an SoC and a SiP?</summary><p>An SoC is one die holding a complete system. A SiP is several separate dies assembled into one package so they act as one component.</p></details>
+<details class="check"><summary>Why would an image pipeline use AXI4-Stream rather than full AXI between the camera interface and the NPU?</summary><p>The pixels flow in order and never need an address, so the address channels of full AXI are wasted wires and logic. AXI4-Stream is just the valid/ready handshake plus data and TLAST to mark row or frame boundaries.</p></details>
 <details class="check"><summary>Why does a DRAM interface need a PHY instead of ordinary logic gates driving the pins?</summary><p>Driving signals at gigabits per second through package and board wiring needs analog circuitry for drive strength, timing alignment and signal integrity. The PHY provides that mixed-signal layer.</p></details>
 <details class="check"><summary>Give two reasons to split a design into chiplets.</summary><p>It may not fit within the reticle limit as one die, and smaller dies yield better, so total silicon cost falls. Chiplets can also be reused across products or made in different process nodes.</p></details>
 <details class="check"><summary>What do HBM stacks and CoWoS each contribute to a datacenter accelerator?</summary><p>HBM provides very wide, fast DRAM by stacking dies with TSVs; CoWoS places those stacks millimetres from the compute die on a silicon interposer, providing the thousands of short wires that make the bandwidth possible.</p></details>
@@ -102,6 +113,7 @@ Chiplets from different companies need a common die-to-die link, just as IP bloc
 | Source | Author / Org, Year | Link | What this step takes from it |
 |---|---|---|---|
 | AMBA AXI Protocol Specification | Arm | [developer.arm.com](https://developer.arm.com/documentation/ihi0022/latest) | The AXI interface |
+| AMBA AXI-Stream Protocol Specification (IHI 0051B) | Arm, 2021 | [developer.arm.com/documentation/ihi0051/b](https://developer.arm.com/documentation/ihi0051/b/) | AXI4-Stream signals and handshake rules |
 | UCIe 3.0 Specification | UCIe Consortium, August 2025 | [uciexpress.org](https://www.uciexpress.org/) | Die-to-die links up to 64 GT/s |
 | JEDEC JESD270-4 (HBM4) | JEDEC, April 2025 | [jedec.org](https://www.jedec.org/) | Stacked DRAM with TSVs |
 | TSMC 3DFabric CoWoS overview; Tom's Hardware coverage of the 2026 Technology Symposium | TSMC; Tom's Hardware, 2026 | [3dfabric.tsmc.com](https://3dfabric.tsmc.com/english/dedicatedFoundry/technology/cowos.htm) | CoWoS-S/R/L; ~5.5-reticle interposers in volume (reported) |

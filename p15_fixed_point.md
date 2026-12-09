@@ -1,6 +1,6 @@
 ---
 title: "Step 15 — Fixed Point: Integers With a Point"
-description: "Pathway step 15. Hardware has only integers, so your quantized model's arithmetic must be spelled out in them: fixed-point numbers and Q formats, the LSB, five rounding modes and why ties matter, saturation versus wrap-around, requantization from a 32-bit accumulator to INT8, and lookup tables for non-linear functions like sigmoid."
+description: "Pathway step 15. Hardware has only integers, so your quantized model's arithmetic must be spelled out in them: fixed-point numbers and Q formats, the LSB, five rounding modes and why ties matter, saturation versus wrap-around, requantization from a 32-bit accumulator to INT8, a fixed-point MAC unit followed bit by bit (exact multiply, guard bits, one rounding shift at the end), and lookup tables for non-linear functions like sigmoid."
 ---
 
 [← Back to Contents](./README.md)
@@ -113,6 +113,58 @@ Explore both ideas interactively: Q formats, rounding modes and saturation first
 
 <div class="lab" data-lab="requant" id="lab-requant"><noscript>Interactive requantization: a float scale becomes an integer multiplier and a shift; count the outputs that differ by one LSB from float.</noscript></div>
 
+## The fixed-point MAC, end to end
+
+Put the pieces together and you can follow one dot product through a fixed-point MAC unit, bit by bit. Take activations in Q3.4 and weights in Q0.7, both INT8 codes.
+
+1. **Multiply.** Multiplying the codes multiplies the values, and the fraction bits add: Q3.4 × Q0.7 gives Q4.11, a 16-bit product with its binary point after bit 11. Nothing is rounded. The <span class="term" data-t="multiplier">multiplier</span> simply produces every bit of the exact answer.
+2. **Accumulate.** All the products share the same point, so adding them is plain integer addition, again exact. The only danger is <span class="term" data-t="overflow">overflow</span>, and it is prevented by making the <span class="term" data-t="accumulator">accumulator</span> wider than the products. Each doubling of the number of terms K can double the sum, so K terms need log₂ K extra *guard bits* on top of the 16.
+3. **Rescale, once.** When the dot product is done, the Q4.11 sum must go back to Q3.4: drop 7 fraction bits. Step 3's <span class="term" data-t="shift">shift</span> does it, with half an LSB added first to round, and saturation clamps the result to 8 bits. Because the formats were chosen so that the rescale is a power of two, this step is a fixed shift. With arbitrary scales, it becomes the multiply-by-m₀-then-shift of requantization above.
+
+<figure class="plate"><div class="fig" data-fig="fxmac"><noscript>A fixed-point MAC: Q3.4 times Q0.7 gives a Q4.11 product, which is added into a wider accumulator with guard bits; at the end a rounding shift by 7 and saturation give a Q3.4 output.</noscript></div><figcaption><b>Where the point goes.</b> The multiplier and the accumulator are exact; the point only moves. All the rounding and clamping of the whole dot product happen in one place, at the end.</figcaption></figure>
+
+Here it is in integers, checked against ordinary real-number arithmetic:
+
+```python
+# A fixed-point MAC, bit by bit: Q3.4 activations x Q0.7 weights -> Q4.11 products -> wide sum -> Q3.4 output
+xs = [1.3125, -2.75, 0.5, 3.0625]                # activations: multiples of 1/16, so exact in Q3.4
+ws = [0.5, 0.25, -0.703125, 0.9921875]           # weights: multiples of 1/128, so exact in Q0.7
+xq = [round(v * 2**4) for v in xs]               # the integer codes the hardware actually holds
+wq = [round(v * 2**7) for v in ws]
+
+acc = 0
+for a, b in zip(xq, wq):
+    p = a * b                                    # Q3.4 x Q0.7 = Q4.11: the point moves to bit 11, nothing rounded
+    acc += p                                     # adding Q4.11 values is plain integer addition, also exact
+    print(f"x {a:4d} * w {b:4d} = {p:6d}  (= {p / 2**11:+.8f})   acc = {acc:6d}")
+
+print(f"real-number dot product : {sum(x * w for x, w in zip(xs, ws)):.11f}")
+print(f"accumulator / 2**11     : {acc / 2**11:.11f}   <- identical: no rounding so far")
+
+y = max(-128, min(127, (acc + 64) >> 7))         # back to Q3.4: drop 7 fraction bits (add half, shift), saturate
+print(f"output code {y} = {y} / 16 = {y / 16}   error {abs(y / 16 - acc / 2**11):.5f}, at most half an LSB = {1 / 32}")
+
+# guard bits: how wide must the accumulator be so that K worst-case products can never overflow?
+for k in (16, 256, 4096):
+    worst = k * (-128) * (-128)                  # every product at its largest
+    print(f"K = {k:4d} terms: worst sum {worst:>10,d} needs {worst.bit_length() + 1} signed bits = 16 + log2(K)")
+```
+
+```text
+x   21 * w   64 =   1344  (= +0.65625000)   acc =   1344
+x  -44 * w   32 =  -1408  (= -0.68750000)   acc =    -64
+x    8 * w  -90 =   -720  (= -0.35156250)   acc =   -784
+x   49 * w  127 =   6223  (= +3.03857422)   acc =   5439
+real-number dot product : 2.65576171875
+accumulator / 2**11     : 2.65576171875   <- identical: no rounding so far
+output code 42 = 42 / 16 = 2.625   error 0.03076, at most half an LSB = 0.03125
+K =   16 terms: worst sum    262,144 needs 20 signed bits = 16 + log2(K)
+K =  256 terms: worst sum  4,194,304 needs 24 signed bits = 16 + log2(K)
+K = 4096 terms: worst sum 67,108,864 needs 28 signed bits = 16 + log2(K)
+```
+
+The accumulator equals the real-number dot product to the last digit. The multiply and add steps lost nothing, and the single rounding at the end cost 0.031, just under half an LSB of the output format. That is the whole design principle of a fixed-point MAC: **stay exact while accumulating, and round once.** Chapter 21 builds this unit in Verilog as a three-stage pipeline, drives it from test vector files, and synthesizes it.
+
 ## Non-linear functions: tables
 
 Sigmoid, SiLU, GELU, exp and softmax can't be computed with multiply-and-add alone, and full floating-point circuits for them are expensive. The usual hardware answer is Step 2's oldest trick: a truth table stored in memory. Because the input is an INT8 code, there are only 256 possible inputs, so a 256-entry <span class="term" data-t="rom">ROM</span> or small SRAM can hold the answer for every one of them. Larger inputs are handled with a smaller table plus linear interpolation between entries. This is a <dfn id="c-lut-nonlinear">lookup table for a non-linear function</dfn>, often just called "the LUT" (not to be confused with an FPGA's LUT from Step 9).
@@ -127,6 +179,7 @@ The code above built one for sigmoid: 256 bytes, worst error 0.0035 against the 
 <li>The <b>rounding mode</b> decides ties, and five common modes disagree.</li>
 <li><b>Saturation</b> clamps instead of wrapping on overflow.</li>
 <li><b>Requantization</b> = multiply the 32-bit accumulator by an integer m₀, round, shift, saturate to INT8.</li>
+<li>A fixed-point MAC multiplies and accumulates exactly (fraction bits add, guard bits prevent overflow) and rounds once, with a shift, at the end.</li>
 <li>Non-linear functions are <b>lookup tables</b> indexed by the integer input.</li>
 <li>Different but reasonable recipes differ by 1 LSB on ties, which is enough to break bit-exactness.</li>
 </ol></div>
@@ -141,6 +194,7 @@ The code above built one for sigmoid: 256 bytes, worst error 0.0035 against the 
 - Rounding modes differ on ties: half up, half away from zero, half to even (`torch.round`), toward zero, floor. The spec must name one.
 - Saturation clamps out-of-range results; wrap-around is the default in plain binary and is almost always wrong at a network's outputs.
 - Requantization turns 32-bit accumulators into INT8 outputs via an integer multiplier m₀, a rounding add, a right shift and saturation: the key numeric contract between the ML team and hardware.
+- A fixed-point MAC is exact until the end: Q3.4 × Q0.7 products are Q4.11, the accumulator adds log₂ K guard bits, and one rounding shift plus saturation brings the sum back to the output format.
 - Non-linear functions are implemented as lookup tables (often 256 entries for INT8 inputs, or smaller with interpolation). The table is an approximation, and it is part of the spec.
 - Reasonable recipes disagree by one LSB on roughly one input in two thousand here, enough to fail any bit-exact comparison.
 
@@ -149,6 +203,8 @@ The code above built one for sigmoid: 256 bytes, worst error 0.0035 against the 
 <details class="check"><summary>A value is stored in Q1.6 (sign, 1 integer bit, 6 fraction bits) with code 77. What does it represent?</summary><p>77 / 2⁶ = 1.203125. The LSB is 1/64 = 0.015625.</p></details>
 <details class="check"><summary>What do round-half-up, round-half-away-from-zero and round-half-to-even give for −2.5?</summary><p>−2, −3 and −2 respectively.</p></details>
 <details class="check"><summary>Why do network outputs saturate while accumulators are simply made wide?</summary><p>Clipping an output is a small, bounded error, while wrapping flips its sign. Inside an accumulator any clipping would corrupt the sum, so it's sized (e.g. 32 bits) so that overflow can't occur at all.</p></details>
+<details class="check"><summary>A MAC multiplies Q2.5 activations by Q1.6 weights and must output Q2.5. What is the product's format, and how far must the final sum be shifted?</summary><p>Fraction bits add: 5 + 6 = 11, so the product is Q4.11 (2 + 1 integer bits, plus 1 more because the product of two signed numbers can need it). To return to 5 fraction bits, shift right by 11 − 5 = 6, adding 2⁵ = 32 first to round half up, then saturate.</p></details>
+<details class="check"><summary>How many guard bits does an accumulator of 16-bit products need for a 1,024-term dot product?</summary><p>log₂ 1024 = 10, so 26 bits in all. Fewer, and a worst-case input can overflow the sum before the final rescale ever sees it.</p></details>
 <details class="check"><summary>Why can't the requantizer just multiply by the float scale M?</summary><p>The datapath has no floating-point hardware, and adding it would cost area and power. M is represented as an integer m₀ and a shift (M ≈ m₀ / 2ˢ), and the rounding happens in integers.</p></details>
 <details class="check"><summary>Your QM uses torch.round; the hardware uses add-half-and-shift. Will their INT8 outputs match exactly?</summary><p>No. They differ on ties (here 43 of 100,001 values), by one LSB. Either the hardware's rounding goes into the reference, or the hardware is changed to match.</p></details>
 
@@ -163,4 +219,5 @@ The code above built one for sigmoid: 256 bytes, worst error 0.0035 against the 
 | Algorithmic C datatypes | Siemens EDA (HLSLibs) | [github.com/hlslibs/ac_types](https://github.com/hlslibs/ac_types) | Fixed-point types with named rounding and saturation modes |
 | IEEE 754-2019 Floating-Point Arithmetic | IEEE, 2019 | [standards.ieee.org](https://standards.ieee.org/ieee/754/6210/) | Round-half-to-even as the default float rounding |
 | PyTorch `torch.round` documentation | PyTorch | [pytorch.org/docs](https://pytorch.org/docs/stable/generated/torch.round.html) | `torch.round` rounds half to even |
+| The fixed-point MAC unit (this guide, Chapter 21) | divine-benevolence, 2026 | [21_mac_unit](21_mac_unit.md) | The pipelined Verilog MAC, its test vectors and its synthesis |
 | Fixed-point the way silicon does it (this guide, Chapter 11) | divine-benevolence, 2026 | [11_fixed_point](11_fixed_point.md) | The reference treatment and both labs |

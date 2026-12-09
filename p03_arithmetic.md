@@ -1,6 +1,6 @@
 ---
 title: "Step 3 — Arithmetic: Adders, Multipliers & the MAC"
-description: "Pathway step 3. Numbers written in binary, bit-width, two's complement for negative numbers, overflow, the full adder and the ripple-carry adder, the array multiplier whose size grows with the square of the bit-width, and the multiply-accumulate (MAC) that every neural network reduces to."
+description: "Pathway step 3. Numbers written in binary, bit-width, two's complement for negative numbers, overflow, the full adder and the ripple-carry adder, shifts (free when the amount is fixed, a barrel shifter when it is not), the array multiplier whose size grows with the square of the bit-width, and the multiply-accumulate (MAC) that every neural network reduces to."
 ---
 
 [← Back to Contents](./README.md)
@@ -105,6 +105,68 @@ Notice the third sum: the codes 251 + 3 give 254, which is correct as unsigned a
 
 <div class="lab" data-lab="binary" id="lab-binary"><noscript>Interactive 8-bit adder: flip bits of A and B and see unsigned and signed sums, carries and overflow.</noscript></div>
 
+## Shifts: multiplying and dividing by moving wires
+
+In decimal, multiplying by 10 moves every digit one place left and puts a 0 on the end. Binary has the same trick for 2. A <dfn id="c-shift">shift</dfn> moves every bit of a number k places left or right. Shifting **left** by k multiplies by 2ᵏ, and zeros fill the vacated places at the right. Shifting **right** by k divides by 2ᵏ, and the k lowest bits fall off the end and are lost. Python, C and Verilog all write the two directions as `x << k` and `x >> k`.
+
+Two details turn this from a party trick into something you have to get right.
+
+- **What enters at the left on a right shift.** A *logical* shift brings in zeros. That is right for unsigned numbers and wrong for negative two's-complement ones: −100 shifted right by 2 that way comes out as +39. An *arithmetic* shift copies the sign bit into the vacated places instead, and gives −25, which is −100 ÷ 4. Python's `>>` on integers is arithmetic. Verilog has both: `>>` is always logical, and `>>>` is arithmetic when the value is signed.
+- **Which way it rounds.** The bits that fall off are thrown away, so a right shift always rounds **down**, towards −∞: 13 >> 2 is 3 (13 ÷ 4 = 3.25), and −5 >> 2 is −2 (−5 ÷ 4 = −1.25). To get the *nearest* integer instead, add half the divisor first: (−5 + 2) >> 2 = −1. That one extra adder is how hardware rounds.
+
+The surprise is the cost. Shifting by a **fixed** amount needs no gates at all: output bit i is simply a wire from input bit i + k. Shifting by an amount that is only known while the chip runs needs real logic, a <dfn id="c-barrel-shifter">barrel shifter</dfn>: log₂ n layers of <span class="term" data-t="mux">multiplexers</span>, where the first layer shifts by 1 or doesn't, the next by 2 or doesn't, the next by 4, and so on. Every amount from 0 to n − 1 is some combination of those layers, and the bits of the amount pick the combination.
+
+<figure class="plate"><div class="fig" data-fig="shifts"><noscript>An 8-bit value shifted right by two: a logical shift fills the left with zeros, an arithmetic shift copies the sign bit, and the two lowest bits fall off.</noscript></div><figcaption><b>A shift is a re-wiring.</b> Pick logical or arithmetic and the amount. The bits slide over; the vacated places fill with zeros or with copies of the sign bit, and whatever slides off the right is gone. That loss is the rounding.</figcaption></figure>
+
+Here are both kinds of right shift on −100, the rounding trick, and a barrel shifter built from two-way muxes and checked against `>>` for every 8-bit value and every amount:
+
+```python
+# Shifts: << multiplies by 2**k, >> divides by 2**k and rounds down; a barrel shifter built from muxes
+def signed(code, n=8):                     # read an n-bit code as two's complement
+    return code - (1 << n) if code >> (n - 1) else code
+
+for k in (1, 2, 3):
+    print(f"13 << {k} = {13 << k:3d} (13 * {2**k})     13 >> {k} = {13 >> k} (13 / {2**k} = {13 / 2**k})")
+
+code = (-100) & 0xFF
+logical = code >> 2                        # zeros come in from the left
+arithmetic = (signed(code) >> 2) & 0xFF    # Python's >> copies the sign bit
+print(f"-100 as 8 bits  0b{code:08b}")
+print(f"logical    >> 2 0b{logical:08b} = {signed(logical):4d}")
+print(f"arithmetic >> 2 0b{arithmetic:08b} = {signed(arithmetic):4d}")
+print(f"-5 >> 2 = {-5 >> 2} (floor of {-5 / 4}),   (-5 + 2) >> 2 = {(-5 + 2) >> 2} (nearest)")
+
+def mux(sel, a, b):                        # a two-way multiplexer: a when sel = 0, b when sel = 1
+    return b if sel else a
+
+def barrel_shift_right(code, amount, n=8):
+    # arithmetic right shift as log2(n) layers of n muxes; layer j shifts by 2**j or passes through
+    bits, layers, step = [(code >> i) & 1 for i in range(n)], 0, 1
+    while step < n:
+        sel = (amount >> layers) & 1
+        bits = [mux(sel, bits[i], bits[min(i + step, n - 1)]) for i in range(n)]   # the top bit copies the sign
+        layers, step = layers + 1, step * 2
+    return sum(b << i for i, b in enumerate(bits)), layers * n
+
+ok = all(barrel_shift_right(c, a)[0] == (signed(c) >> a) & 0xFF for c in range(256) for a in range(8))
+print("barrel shifter == >> for all 256 values x 8 amounts:", ok, "  using", barrel_shift_right(0, 0)[1], "two-way muxes")
+```
+
+```text
+13 << 1 =  26 (13 * 2)     13 >> 1 = 6 (13 / 2 = 6.5)
+13 << 2 =  52 (13 * 4)     13 >> 2 = 3 (13 / 4 = 3.25)
+13 << 3 = 104 (13 * 8)     13 >> 3 = 1 (13 / 8 = 1.625)
+-100 as 8 bits  0b10011100
+logical    >> 2 0b00100111 =   39
+arithmetic >> 2 0b11100111 =  -25
+-5 >> 2 = -2 (floor of -1.25),   (-5 + 2) >> 2 = -1 (nearest)
+barrel shifter == >> for all 256 values x 8 amounts: True   using 24 two-way muxes
+```
+
+A shift is also how hardware multiplies by a fraction. To compute x × 0.75 with integers only, multiply by 3 and shift right by 2: (x × 3) >> 2. Step 15 uses exactly this pattern, an integer multiply followed by a shift, to rescale every result of a quantized layer.
+
+<div class="callout ml"><span class="ct">ML brain</span>Power-of-two scales are a gift to the hardware: multiplying by 2⁻⁷ is a fixed right shift by 7, which costs only wires. A scale that is an arbitrary float costs a small multiplier per output. And if the shift amount changes from layer to layer, the chip needs a barrel shifter: a few dozen muxes at 8 bits. That isn't free, but it is far smaller than a multiplier.</div>
+
 ## The multiplier
 
 Binary long multiplication is simpler than decimal because each digit is 0 or 1. To multiply a by b, take a copy of a for every 1-bit in b, shifted into that bit's position, and add the copies up. Each shifted copy is a **partial product**, and making one bit of it takes a single AND gate (a's bit AND b's bit).
@@ -129,13 +191,14 @@ One thing is missing. The running total must be **kept** between one pair and th
 <li><b>Two's complement</b> stores negatives by giving the top bit a negative weight; the same adder works for both.</li>
 <li><b>Overflow</b>: a result that needs more bits than it has wraps around.</li>
 <li>An <b>adder</b> is a chain of five-gate full adders — size and delay grow with n.</li>
+<li>A <b>shift</b> by k multiplies or divides by 2ᵏ; a right shift rounds down, and negative numbers need the arithmetic kind. A fixed shift is free wiring; a run-time amount needs a <b>barrel shifter</b> of log₂ n mux layers.</li>
 <li>A <b>multiplier</b> is n² AND gates plus about n² full adders — size grows with n².</li>
 <li>A <b>MAC</b> multiplies and adds to a running total — the atom of every layer.</li>
 </ol></div>
 
 ## Checkpoint: now you can decode this
 
-<div class="overheard"><span class="oh-k">Overheard in the design review</span><p class="oh-q">“Every <b data-t="mac">MAC</b> is one <b data-t="multiplier">multiplier</b> and one <b data-t="adder">adder</b>, and the multiplier grows with the square of the <b data-t="bit-width">bit-width</b> — so INT4 weights buy us a lot. Just remember it’s <b data-t="twos-complement">two’s complement</b>: in eight bits, 127 + 1 is an <b data-t="overflow">overflow</b> that wraps to −128, and the <b data-t="binary-number">binary</b> result won’t warn anyone.”</p><span class="oh-who">— an architect, pricing a lower-precision option</span></div>
+<div class="overheard"><span class="oh-k">Overheard in the design review</span><p class="oh-q">“Every <b data-t="mac">MAC</b> is one <b data-t="multiplier">multiplier</b> and one <b data-t="adder">adder</b>, and the multiplier grows with the square of the <b data-t="bit-width">bit-width</b> — so INT4 weights buy us a lot. Just remember it’s <b data-t="twos-complement">two’s complement</b>: in eight bits, 127 + 1 is an <b data-t="overflow">overflow</b> that wraps to −128, and the <b data-t="binary-number">binary</b> result won’t warn anyone. And keep the rescale a fixed <b data-t="shift">shift</b>: wires are free, but the moment the amount varies per layer we’re paying for a <b data-t="barrel-shifter">barrel shifter</b>.”</p><span class="oh-who">— an architect, pricing a lower-precision option</span></div>
 
 ## Key Takeaways
 
@@ -143,6 +206,7 @@ One thing is missing. The running total must be **kept** between one pair and th
 - Two's complement gives the top bit a negative weight, so INT8 covers −128 … 127 and one adder handles signed and unsigned numbers.
 - Results that don't fit their bit-width overflow and wrap around silently.
 - A full adder is five gates; n of them chained make an n-bit adder whose size and delay grow with n.
+- A shift by k multiplies or divides by 2ᵏ. Right shifts round down; use the arithmetic kind for signed numbers, and add half the divisor first to round to nearest. A fixed shift costs only wires; a variable one needs a barrel shifter.
 - A multiplier needs about n² ANDs and n² full adders, so INT8 → INT4 shrinks it about 4×.
 - A MAC (total ← total + w·x) is the operation every layer reduces to, and it needs memory to keep its running total.
 
@@ -151,6 +215,8 @@ One thing is missing. The running total must be **kept** between one pair and th
 <details class="check"><summary>What is 0b00010110 in decimal?</summary><p>16 + 4 + 2 = 22.</p></details>
 <details class="check"><summary>What is −1 in 8-bit two's complement, and why?</summary><p>11111111. The top bit is worth −128 and the other seven sum to 127, giving −1. Equivalently, flip the bits of 00000001 (giving 11111110) and add 1.</p></details>
 <details class="check"><summary>An 8-bit adder adds 0b10000000 and 0b10000000. What comes out?</summary><p>00000000 with a carry-out of 1. As unsigned that is 128 + 128 = 256, which wraps to 0. As signed it is −128 + −128 = −256, also an overflow, which wraps to 0.</p></details>
+<details class="check"><summary>What is −20 &gt;&gt; 3 with an arithmetic shift, and what does rounding to nearest give?</summary><p>−20 ÷ 8 = −2.5. The shift rounds down, giving −3. Adding half the divisor first gives (−20 + 4) &gt;&gt; 3 = −16 &gt;&gt; 3 = −2: the tie rounds upwards.</p></details>
+<details class="check"><summary>Why does a shift by a constant cost no gates, while a shift by a variable amount does?</summary><p>With a constant amount, every output bit always comes from the same input bit, so the circuit is just wires. With a variable amount, each output bit has to choose between several inputs while the chip runs, and choosing takes multiplexers: log₂ n layers of them in a barrel shifter.</p></details>
 <details class="check"><summary>Roughly how much smaller is a 4-bit multiplier than an 8-bit one, and why?</summary><p>About 4× (4.5× in the gate count above): the number of partial-product bits and of full adders both scale with n², and (8/4)² = 4.</p></details>
 <details class="check"><summary>How many bits does the product of two INT8 numbers need?</summary><p>16 bits. Two n-bit numbers multiply to at most 2n bits.</p></details>
 
@@ -162,6 +228,8 @@ One thing is missing. The running total must be **kept** between one pair and th
 |---|---|---|---|
 | Digital Design and Computer Architecture, 2nd ed. | Harris & Harris, 2012 | ISBN 978-0123944245 | Binary and two's complement; full adders; ripple-carry and array multipliers |
 | CMOS VLSI Design, 4th ed. | Weste & Harris, 2010 | ISBN 978-0321547743 | Adder and multiplier structures and their delay |
+| IEEE 1800-2023 SystemVerilog | IEEE, 2024 | [standards.ieee.org/ieee/1800/7743](https://standards.ieee.org/ieee/1800/7743/) | `>>` is a logical shift and `>>>` an arithmetic one on signed values |
+| Shifts and scales (this guide, Chapter 20) | divine-benevolence, 2026 | [20_shift_and_scale](20_shift_and_scale.md) | Shifts, rounding and the barrel shifter at reference depth, with measured gate counts |
 | A Signed Binary Multiplication Technique | Booth, 1951 | doi:10.1093/qjmam/4.2.236 | How real multipliers reduce the number of partial products |
 | Gate count & area (this guide, Chapter 7) | divine-benevolence, 2026 | [07_gate_count_and_area](07_gate_count_and_area.md) | Multiplier n² vs adder n scaling, measured with Yosys |
 | Python 3 | Python Software Foundation | [python.org](https://www.python.org/) | Runs the gate-level adder check printed above |
