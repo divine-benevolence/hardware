@@ -36,6 +36,18 @@ Try breaking it. Pick something the RTL does slightly differently, and see which
 
 <div class="lab" data-lab="ladder" id="lab-ladder"><noscript>Interactive four-model ladder: inject an RTL difference and see which comparison catches it.</noscript></div>
 
+## From C model to RTL: two routes
+
+The ladder is more than a test plan. It is also the order in which a hardware block gets designed, and that raises a practical question: how does the C model turn into RTL? There are two routes.
+
+**The direct route: generate the RTL from C.** Step 9's <span class="term" data-t="hls">HLS</span> compiles a C++ function into RTL, and for the right code it works well. "The right code" is the catch. HLS needs C written for it: fixed-width integer and fixed-point types instead of `int64` and NumPy, loops with fixed bounds, no dynamic memory, and pragmas that say how to pipeline. A bit-accurate C model written for clarity and speed on a CPU is rarely that code.
+
+**The indirect, general route: refinement.** <dfn id="c-refinement">Refinement</dfn> takes the design down the ladder one level of detail at a time. The C model is written first and becomes the spec. Engineers then choose an architecture (pipeline stages, widths, interfaces), sometimes try it out in a faster timed model, and write the RTL by hand or generate parts of it. At every level they check that the more detailed version is bit-exact with the one above, replaying the same test vectors. The C model never *becomes* the RTL. It becomes the RTL's answer key.
+
+<figure class="plate"><div class="fig" data-fig="c2rtl"><noscript>Two routes from a C model to RTL: directly through HLS, which needs synthesizable fixed-width C; or by refinement, where engineers write RTL by hand and check it against the C model with the same test vectors.</noscript></div><figcaption><b>Two ways down.</b> HLS turns suitable C straight into RTL. Refinement keeps the C model as the spec and answer key while people design and check each more detailed level. Click a route.</figcaption></figure>
+
+Refinement is the general method because it works for any block, including control-heavy ones that HLS handles poorly, and because hand-written RTL gives designers full control over area and timing. HLS is popular on FPGAs and for regular datapaths, and the two mix freely: a team may generate a filter with HLS and still check it against the same C model and vectors. Either way, the bit-exact comparison between the C model and the RTL is what makes the result trustworthy.
+
 ## Approximate is not the opposite of bit-exact
 
 A natural objection: sigmoid, softmax and GELU are implemented with lookup tables (Step 15). They are *approximations*, so how can anything involving them be bit-exact?
@@ -124,13 +136,14 @@ Random inputs rarely hit the extremes, so they are paired with deliberate <dfn i
 <li>A <b>golden model</b> defines correct outputs; projects use four: reference, <b>QM</b>, <b>C model</b>, RTL.</li>
 <li>Reference vs QM: statistical (<b>RRMSE</b>, <b>SQNR</b>, accuracy). QM vs C model: within one LSB, or exact. C model vs RTL: <b>bit-exact</b>.</li>
 <li>Approximations such as LUT sigmoids are bit-exact when both sides implement the same specified table; the golden model must not use the true function.</li>
+<li>RTL comes from the C model either directly, by HLS, or by <b>refinement</b>: hand-written, more detailed levels, each checked bit-exactly against the one above.</li>
 <li>Compare at a <b>kernel boundary</b>, after dequantizing.</li>
 <li>Test with <b>random vectors</b> from many distributions plus deliberate <b>corner cases</b>.</li>
 </ol></div>
 
 ## Checkpoint: now you can decode this
 
-<div class="overheard"><span class="oh-k">Overheard in the design review</span><p class="oh-q">“The <b data-t="qm">QM</b> is 38 dB <b data-t="sqnr">SQNR</b> against FP32 — about 1.3 % <b data-t="rrmse">RRMSE</b> — fine for accuracy. But the <b data-t="c-model">C model</b> is the <b data-t="golden-model">golden model</b> for DV, and it must be <b data-t="bit-exact">bit-exact</b> with the RTL, SiLU <b data-t="lut-nonlinear">LUT</b> included. Compare at the <b data-t="kernel-boundary">kernel boundary</b>, and add <b data-t="corner-case">corner cases</b> to the <b data-t="random-vectors">random vectors</b> — nobody has tested a saturating tie yet.”</p><span class="oh-who">— an ML numerics lead, at the verification sync</span></div>
+<div class="overheard"><span class="oh-k">Overheard in the design review</span><p class="oh-q">“The <b data-t="qm">QM</b> is 38 dB <b data-t="sqnr">SQNR</b> against FP32 — about 1.3 % <b data-t="rrmse">RRMSE</b> — fine for accuracy. But the <b data-t="c-model">C model</b> is the <b data-t="golden-model">golden model</b> for DV, and it must be <b data-t="bit-exact">bit-exact</b> with the RTL, SiLU <b data-t="lut-nonlinear">LUT</b> included. We’re not pushing it through <b data-t="hls">HLS</b>: the datapath is hand RTL, by <b data-t="refinement">refinement</b>, against the same vectors. Compare at the <b data-t="kernel-boundary">kernel boundary</b>, and add <b data-t="corner-case">corner cases</b> to the <b data-t="random-vectors">random vectors</b> — nobody has tested a saturating tie yet.”</p><span class="oh-who">— an ML numerics lead, at the verification sync</span></div>
 
 ## Key Takeaways
 
@@ -138,6 +151,7 @@ Random inputs rarely hit the extremes, so they are paired with deliberate <dfn i
 - Neighbours are compared by different rules: statistically (RRMSE, SQNR, task accuracy), within one LSB (or exactly), and bit-exactly.
 - Bit-exact means identical bits for identical inputs; any difference between C model and RTL is a bug.
 - Approximations are compatible with bit-exactness. A LUT sigmoid off by up to 4 LSB from the true function was bit-exact with its C model on all 256 inputs. The table is part of the spec, and the golden model must use it, not `exp()`.
+- RTL comes from the C model by one of two routes: directly through HLS, which needs C written for it, or by refinement, the general method, where each more detailed level is written separately and checked bit-exactly against the level above.
 - Hardware can only be observed at kernel boundaries; compare dequantized tensors there.
 - Test vectors combine random tensors from many distributions (outputs ≈ Gaussian with σ ≈ √K) with deliberate corner cases.
 
@@ -146,6 +160,7 @@ Random inputs rarely hit the extremes, so they are paired with deliberate <dfn i
 <details class="check"><summary>Why isn't the FP32 reference used directly as the golden model for the RTL?</summary><p>The RTL computes quantized integer arithmetic, so it legitimately differs from FP32. Only a model implementing the same integer recipe (the C model) can be compared with equality, so that any difference really is a bug.</p></details>
 <details class="check"><summary>A QM has an RRMSE of 1 % against FP32. What is its SQNR?</summary><p>−20 log₁₀(0.01) = 40 dB.</p></details>
 <details class="check"><summary>The hardware uses a 17-entry interpolated sigmoid table. The C model calls exp() and rounds. Is the RTL buggy if 140 of 256 outputs differ?</summary><p>Not necessarily. The golden model is wrong: it checks the hardware against the true sigmoid rather than the specified table. Fix the C model to use the same table and interpolation; then the correct answer is 0 differences.</p></details>
+<details class="check"><summary>Your C model uses NumPy and int64. Can an HLS tool turn it into RTL directly?</summary><p>Not as it stands. HLS needs C++ written in its style: fixed-width types, fixed loop bounds, no dynamic memory, and pipelining pragmas. Either rewrite the kernel in that style, keeping the original as the answer key, or take the refinement route and write the RTL by hand. Both end with the same bit-exact check against the C model.</p></details>
 <details class="check"><summary>Why compare dequantized tensors at kernel boundaries rather than inside a fused kernel?</summary><p>Values inside a fused hardware kernel (such as INT32 accumulators) are never written to memory, so they can't be observed on silicon; the kernel's output is the first point visible in both worlds.</p></details>
 <details class="check"><summary>Give three corner cases worth adding to random tests of a requantizer.</summary><p>An exact rounding tie (positive and negative), an accumulator that saturates above 127 and below −128, and all-zero or all-−128 inputs. Extreme scales are also worth testing.</p></details>
 
@@ -160,4 +175,6 @@ Random inputs rarely hit the extremes, so they are paired with deliberate <dfn i
 | Writing Testbenches using SystemVerilog | Bergeron, 2006 | ISBN 978-0387292212 | Reference models and self-checking comparison |
 | All of Statistics | Wasserman, 2004 | ISBN 978-0387402727 | The central limit theorem behind "uniform in, Gaussian out" |
 | Icarus Verilog | Williams et al. | [github.com/steveicarus/iverilog](https://github.com/steveicarus/iverilog) | Simulated the LUT sigmoid RTL for all 256 inputs |
+| Vitis High-Level Synthesis User Guide (UG1399) | AMD, 2025 | [docs.amd.com/r/en-US/ug1399-vitis-hls](https://docs.amd.com/r/en-US/ug1399-vitis-hls) | What HLS needs from its input code: fixed-width types, static bounds, pragmas |
+| C to RTL and SystemC (this guide, Chapter 25) | divine-benevolence, 2026 | [25_c_to_rtl_and_systemc](25_c_to_rtl_and_systemc.md) | The direct and indirect routes from C to RTL, run on a small kernel |
 | The four models; Comparing models (this guide, Chapters 12 and 13) | divine-benevolence, 2026 | [12_the_four_models](12_the_four_models.md) · [13_comparing_models](13_comparing_models.md) | The reference treatment, the ladder lab and the random-tensor lab |
