@@ -49,4 +49,5 @@ python3 tools/check_site.py                       # structure, links, figure/lab
   the pathway step that first explains each term).
 - `_data/labs.yml` — the Bench; `_data/related.yml` — companion-guide links.
 - `assets/js/hw-core.js` — pure functions (tested); `hw-labs.js` — labs; `hw-figs.js` — figure plates and
-  waveforms; `hw-ui.js` — chrome; `assets/css/hw.css` — the “Floorplan” design system.
+  waveforms; `hw-ui.js` — chrome; `warmth.js` — the Sepia warmth slider (Night Shift–style; the same file is used
+  by every sepia site, so change it everywhere at once); `assets/css/hw.css` — the “Floorplan” design system.

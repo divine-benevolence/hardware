@@ -18,6 +18,8 @@
       var ok = { theme: ['light', 'sepia', 'dark', 'blueprint', 'phosphor', 'amber', 'solder', 'neon'], accent: ['auto', 'copper', 'indigo', 'teal', 'moss', 'plum', 'ochre', 'graphite'],
                  code: ['auto', 'parchment', 'porcelain', 'solarized', 'nord', 'gruvbox', 'midnight', 'monokai'], size: ['s', 'm', 'l'], prose: ['serif', 'sans'] };
       for (var k in ok) if (p[k] && ok[k].indexOf(p[k]) !== -1) d.setAttribute('data-' + k, p[k]);
+      /* Sepia warmth (Night Shift-style slider): cached colours, applied before paint */
+      try { var w = JSON.parse(localStorage.getItem('hw-warmth') || 'null'); if (w && w.v && d.getAttribute('data-theme') === 'sepia') for (var t in w.v) d.style.setProperty(t, w.v[t]); } catch (e) {}
     })();
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -88,6 +90,9 @@
     <div class="pf-row">
       <span class="pf-k">Theme</span>
       <div class="themegrid" role="radiogroup" aria-label="Theme" data-pref="theme"></div>
+    </div>
+    <div class="pf-row pf-warmth" data-warmth="hw-warmth" hidden>
+      <span class="pf-k">Warmth</span>
     </div>
     <div class="pf-row">
       <span class="pf-k">Accent</span>
@@ -239,6 +244,7 @@
   <script>window.HW = { base: "{{ site.baseurl }}", path: "{{ page.url }}", n: "{{ page_n }}", part: {{ page_part | jsonify }}, title: {{ page_nav_title | jsonify }}, home: {{ is_home }}, chapter: {{ is_chapter }}, step: {% if is_step %}{{ page_step }}{% else %}null{% endif %}, steps: {{ site.data.pathway.steps | map: "file" | jsonify }}, chapters: {{ site.navigation | where_exp: "i", "i.url != ''" | map: "n" | jsonify }}, paths: {{ site.navigation | where_exp: "i", "i.url != ''" | map: "url" | jsonify }} };</script>
   <script src="{{ '/assets/js/hw-core.js' | relative_url }}" defer></script>
   <script src="{{ '/assets/js/hw-ui.js' | relative_url }}" defer></script>
+  <script src="{{ '/assets/js/warmth.js' | relative_url }}" defer></script>
   <script src="{{ '/assets/js/hw-figs.js' | relative_url }}" defer></script>
   <script src="{{ '/assets/js/hw-labs.js' | relative_url }}" defer></script>
   {%- if page.scrolly %}
