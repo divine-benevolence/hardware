@@ -109,7 +109,7 @@ No inline `style=""` in content. Raw HTML blocks must not contain blank lines. U
 
 ## Design system — “Floorplan”
 
-- **Themes:** eight — sepia (default), light, dark, blueprint (cyanotype with a drafting grid), phosphor (green CRT with scanlines), amber (warm terminal), solder (PCB green with gold pads) and neon (synthwave glow). Background effects come from `--bgfx`. Seven fixed accents plus **Auto** (the default), which takes the theme’s own signature accent (`--theme-acc-d`).
+- **Themes:** eight — sepia (default), light, dark, blueprint (cyanotype with a drafting grid), phosphor (green CRT with scanlines), amber (warm terminal), solder (PCB green with gold pads) and neon (synthwave glow). Background effects come from `--bgfx`. Seven fixed accents plus **Auto** (the default), which takes the theme’s own signature accent (`--theme-acc-d`). **Sepia warmth:** while Sepia is on, a Night Shift–style slider under the theme row (`assets/js/warmth.js`, shared with every sepia site) shifts the paper, surfaces, ink and rules from near-neutral (Less Warm) through the theme as designed (centre detent) to 3000 K black-body amber (More Warm); accents are untouched and luminance is kept, so contrast holds. Stored in `localStorage['hw-warmth']` and applied before first paint.
   Eight code themes. Three text sizes; serif or sans prose. Stored in `localStorage['hw-prefs']`.
 - **The appearance menu opens from an icon-only paint-palette button** (no text label) whose four paint dots take the current accent and palette.
 - **Type:** Source Serif 4 (prose), IBM Plex Sans (headings, UI), IBM Plex Mono (code, labels).
