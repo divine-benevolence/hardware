@@ -51,3 +51,10 @@ python3 tools/check_site.py                       # structure, links, figure/lab
 - `assets/js/hw-core.js` — pure functions (tested); `hw-labs.js` — labs; `hw-figs.js` — figure plates and
   waveforms; `hw-ui.js` — chrome; `warmth.js` — the Sepia warmth slider (Night Shift–style; the same file is used
   by every sepia site, so change it everywhere at once); `assets/css/hw.css` — the “Floorplan” design system.
+
+## Footer bar and search tags
+
+- `assets/js/footbar.js` adds Star, Bookmark, Share, Cite and the visitor count after the feedback link. The file is the same
+  in every guide: change it everywhere at once.
+- `_includes/seo.html` writes the canonical address, preview card and citation tags. The preview picture is
+  `assets/social.png` (1200 × 630, a screenshot of the home page): retake it after a redesign.
