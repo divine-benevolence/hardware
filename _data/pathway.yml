@@ -63,13 +63,15 @@ steps:
     short: "Arithmetic"
     leg: "A"
     q: "How do gates add and multiply numbers?"
-    revise: [07_gate_count_and_area]
+    revise: [07_gate_count_and_area, 20_shift_and_scale, 21_mac_unit]
     concepts:
       - { id: binary-number, core: true, needs: [bit] }
       - { id: bit-width, core: true, needs: [binary-number] }
       - { id: twos-complement, needs: [binary-number, bit-width] }
       - { id: overflow, needs: [bit-width] }
       - { id: adder, core: true, needs: [logic-gate, binary-number, combinational] }
+      - { id: shift, needs: [binary-number, twos-complement] }
+      - { id: barrel-shifter, needs: [shift, mux] }
       - { id: multiplier, core: true, needs: [adder, logic-gate] }
       - { id: mac, core: true, needs: [multiplier, adder] }
 
@@ -105,7 +107,7 @@ steps:
     short: "Verilog & simulation"
     leg: "B"
     q: "How is RTL written down, and how do we watch it run before it exists?"
-    revise: [03_verilog_and_rtl, 14_simulators_and_emulators]
+    revise: [03_verilog_and_rtl, 14_simulators_and_emulators, 23_testbench_dut_vectors]
     concepts:
       - { id: verilog, core: true, needs: [rtl, module] }
       - { id: vhdl, needs: [verilog] }
@@ -113,6 +115,8 @@ steps:
       - { id: waveform, needs: [simulator] }
       - { id: testbench, core: true, needs: [simulator, module] }
       - { id: dut, needs: [testbench] }
+      - { id: test-vector, core: true, needs: [testbench, dut] }
+      - { id: lint, needs: [verilog] }
 
   - n: 7
     file: p07_synthesis
@@ -149,7 +153,7 @@ steps:
     short: "HLS, generators & FPGAs"
     leg: "C"
     q: "Are there faster ways to get hardware than writing every line?"
-    revise: [05_hand_hls_generators, 06_fpgas]
+    revise: [05_hand_hls_generators, 06_fpgas, 25_c_to_rtl_and_systemc]
     concepts:
       - { id: hls, needs: [rtl, synthesis] }
       - { id: pragma, needs: [hls] }
@@ -211,7 +215,7 @@ steps:
     short: "The accelerator"
     leg: "D"
     q: "What does a chip built for neural networks look like inside?"
-    revise: [09_accelerator_anatomy, 18_architecture_zoo]
+    revise: [09_accelerator_anatomy, 18_architecture_zoo, 22_streaming_interfaces]
     concepts:
       - { id: von-neumann, needs: [register, memory-hierarchy] }
       - { id: npu, core: true, needs: [mac, sram, von-neumann] }
@@ -222,6 +226,10 @@ steps:
       - { id: ofm, needs: [mac-array] }
       - { id: line-buffer, needs: [sram, ofm] }
       - { id: double-buffer, needs: [dma, sram] }
+      - { id: valid-ready, core: true, needs: [register, cycle] }
+      - { id: backpressure, needs: [valid-ready] }
+      - { id: fifo, needs: [valid-ready, register, sram] }
+      - { id: skid-buffer, needs: [valid-ready, register, critical-path] }
       - { id: utilization, core: true, needs: [mac-array, bandwidth] }
       - { id: tops-w, needs: [power, mac-array] }
 
@@ -230,13 +238,14 @@ steps:
     short: "SoC & package"
     leg: "D"
     q: "What surrounds the accelerator on the die, and what surrounds the die?"
-    revise: [16_soc_sip_cowos]
+    revise: [16_soc_sip_cowos, 22_streaming_interfaces]
     concepts:
       - { id: soc, core: true, needs: [npu, die] }
       - { id: ip, needs: [soc] }
       - { id: ap, core: true, needs: [soc, von-neumann] }
       - { id: noc, needs: [soc, bandwidth] }
       - { id: axi, needs: [noc] }
+      - { id: axi-stream, needs: [axi, valid-ready] }
       - { id: phy, needs: [dram, soc] }
       - { id: package, core: true, needs: [die] }
       - { id: sip, needs: [package, soc] }
@@ -265,7 +274,7 @@ steps:
     short: "Fixed point"
     leg: "E"
     q: "How does a chip with only integers compute your quantized model?"
-    revise: [11_fixed_point]
+    revise: [11_fixed_point, 20_shift_and_scale, 21_mac_unit]
     concepts:
       - { id: fixed-point, core: true, needs: [binary-number, twos-complement] }
       - { id: q-format, needs: [fixed-point] }
@@ -280,16 +289,17 @@ steps:
     short: "The four models"
     leg: "E"
     q: "How do we know the chip computes exactly the right numbers?"
-    revise: [12_the_four_models, 13_comparing_models]
+    revise: [12_the_four_models, 13_comparing_models, 25_c_to_rtl_and_systemc]
     concepts:
       - { id: golden-model, core: true, needs: [testbench] }
       - { id: qm, core: true, needs: [fixed-point, golden-model] }
       - { id: c-model, core: true, needs: [qm, requant] }
       - { id: bit-exact, core: true, needs: [c-model, rtl] }
+      - { id: refinement, needs: [c-model, hls, bit-exact] }
       - { id: rrmse, needs: [qm] }
       - { id: sqnr, needs: [rrmse] }
       - { id: kernel-boundary, needs: [bit-exact, ofm] }
-      - { id: random-vectors, core: true, needs: [testbench, c-model] }
+      - { id: random-vectors, core: true, needs: [test-vector, c-model] }
       - { id: corner-case, needs: [random-vectors, saturation] }
 
   - n: 17
@@ -297,19 +307,25 @@ steps:
     short: "Verification"
     leg: "E"
     q: "How is a chip proven correct before anyone can hold it?"
-    revise: [14_simulators_and_emulators, 15_verification]
+    revise: [14_simulators_and_emulators, 15_verification, 23_testbench_dut_vectors, 24_uvm_flow, 25_c_to_rtl_and_systemc]
     concepts:
       - { id: dv, core: true, needs: [testbench, golden-model] }
-      - { id: scoreboard, needs: [dv] }
+      - { id: driver, needs: [testbench, dut] }
+      - { id: monitor, needs: [testbench, dut] }
+      - { id: scoreboard, needs: [dv, monitor] }
       - { id: coverage, core: true, needs: [dv, random-vectors] }
       - { id: regression, core: true, needs: [dv, coverage] }
       - { id: cocotb, needs: [testbench] }
       - { id: uvm, needs: [scoreboard] }
+      - { id: uvm-sequence, needs: [uvm, driver] }
+      - { id: uvm-agent, needs: [uvm-sequence, driver, monitor] }
+      - { id: uvm-phase, needs: [uvm] }
       - { id: assertion, needs: [dv] }
       - { id: formal, needs: [assertion] }
       - { id: verilator, needs: [simulator] }
       - { id: dpi, needs: [c-model, simulator] }
       - { id: systemc, needs: [simulator] }
+      - { id: cycle-accurate, needs: [systemc, c-model] }
       - { id: gate-level-sim, needs: [netlist, simulator] }
       - { id: emulator, core: true, needs: [simulator, regression] }
       - { id: fpga-proto, needs: [fpga, emulator] }

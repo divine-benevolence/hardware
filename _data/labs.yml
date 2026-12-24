@@ -17,3 +17,7 @@
 - { name: package,    ch: 16_soc_sip_cowos,                title: "Package builder",                       desc: "Dies plus HBM stacks: how many reticles of interposer?" }
 - { name: tiling,     ch: 17_compiler_modes,               title: "Tiling a matmul into SRAM",             desc: "The decision a compiler makes for every layer." }
 - { name: arch,       ch: 18_architecture_zoo,             title: "Where the energy goes",                 desc: "von Neumann vs NPU vs spatial dataflow, by batch size." }
+- { name: shifter,    ch: 20_shift_and_scale,              title: "Shift an 8-bit number",                 desc: "Logical, arithmetic and rounding shifts, bit by bit, with the exact quotient and the error." }
+- { name: fxmac,      ch: 21_mac_unit,                     title: "A fixed-point MAC, format by format",   desc: "Move the binary point; see the product format, guard bits, rounding shift and saturation." }
+- { name: handshake,  ch: 22_streaming_interfaces,         title: "Valid, ready and a buffer between them", desc: "Random traffic through a wire, a skid buffer or a FIFO: throughput against pq/(p+q−pq)." }
+- { name: unroll,     ch: 25_c_to_rtl_and_systemc,         title: "Unroll a dot product",                  desc: "Multipliers, cycles, gates and area × time for each HLS unroll factor." }

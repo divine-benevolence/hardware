@@ -1,6 +1,6 @@
 ---
 title: "The Bench"
-description: "All eighteen live labs in one place: binary numbers and a clock you can tick, gates and LUTs, pipelines, MAC area, SRAM, line buffers, die cost and wafer maps, fixed point and requantization, the four-model ladder, random tensors, layer-versus-model error, simulation speed, packaging, tiling and architecture energy."
+description: "All twenty-two live labs in one place: binary numbers and a clock you can tick, gates and LUTs, pipelines, MAC area, SRAM, line buffers, die cost and wafer maps, fixed point and requantization, the four-model ladder, random tensors, layer-versus-model error, simulation speed, packaging, tiling, architecture energy, shifts, a fixed-point MAC, valid/ready handshakes and HLS unrolling."
 wide: true
 ---
 

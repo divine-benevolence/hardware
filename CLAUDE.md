@@ -31,7 +31,7 @@ Instructions for any assistant (or person) editing this repository. Read PROMPT.
 ```bash
 export LC_ALL=C.UTF-8
 bundle exec jekyll build --baseurl /hardware
-python3 tools/run_snippets.py [0-9]*.md p[0-9]*.md   # runs Python and `// run: iverilog` Verilog blocks; needs iverilog, yosys, verilator, cocotb
+python3 tools/run_snippets.py [0-9]*.md p[0-9]*.md   # runs Python and `// run: iverilog` Verilog blocks; needs iverilog, yosys, verilator, cocotb, pyuvm, gcc and libsystemc-dev
 python3 tools/build_index.py                      # regenerates assets/data/search.json and llms.txt from _site
 node tools/test_labs.js                           # lab arithmetic agrees with the chapters
 python3 tools/check_site.py                       # structure, links, figure/lab/term ids, pathway order, sources-last rule
@@ -43,7 +43,7 @@ python3 tools/check_site.py                       # structure, links, figure/lab
   spine and interactive concept map, `F.cmap` in `hw-figs.js`).
 - Pathway steps `p01_…md` to `p18_…md`, driven by `_data/pathway.yml`; each includes `{% include stepkit.html %}` after
   the dek (built-on / new-here panels); the layout adds the step trace header and `_includes/stepend.html`.
-- Field-guide chapters `01_…md` to `19_…md` (the layout adds `_includes/prereq.html`); instruments `phrasebook.md`,
+- Field-guide chapters `01_…md` to `25_…md` (the layout adds `_includes/prereq.html`); instruments `phrasebook.md`,
   `labs.md`, `sources.md`; home is `README.md`.
 - `_data/phrasebook.yml` — every jargon term (drives the Phrasebook page and the `data-t` popovers; popovers link to
   the pathway step that first explains each term).

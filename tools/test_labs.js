@@ -77,5 +77,83 @@ near('NPU batch 1', C.archEnergy(8, 1024, 1, 'npu').perMac, 210.0, 0.05);
 near('dataflow batch 1', C.archEnergy(8, 1024, 1, 'dataflow').perMac, 3.05, 0.05);
 near('NPU batch 256', C.archEnergy(8, 1024, 256, 'npu').perMac, 4.82, 0.05);
 
+// ---- Field guide VIII: the numbers below are read from the chapters' printed outputs, so a re-run that changes them
+// ---- also fails here until the labs are updated.
+const fs = require('fs');
+const chapter = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+const textBlocks = (f) => [...chapter(f).matchAll(/```text\n([\s\S]*?)```/g)].map((m) => m[1]);
+
+// Ch 20 — shifts
+{
+  const op = (x, s, kind) => C.shiftOp(C.codeOf(x, 8), s, kind, 8);
+  [[1, 26], [2, 52], [3, 104]].forEach(([s, v]) => ok(`13 << ${s} = ${v}`, op(13, s, 'shl').value === v));
+  [[1, 6], [2, 3], [3, 1]].forEach(([s, v]) => ok(`13 >> ${s} = ${v}`, op(13, s, 'lsr').value === v));
+  ok('200 << 1 in 8 bits = 144', C.shiftOp(200, 1, 'shl', 8).code === 144);
+  ok('-100 logical >> 2 = 39', op(-100, 2, 'lsr').value === 39);
+  ok('-100 arithmetic >>> 2 = -25', op(-100, 2, 'asr').value === -25);
+  ok('-102 >> 2 = 38, >>> 2 = -26, rounded = -25', op(-102, 2, 'lsr').value === 38 && op(-102, 2, 'asr').value === -26 && op(-102, 2, 'asr-round').value === -25);
+  ok('-102 << 1 overflows to 52', op(-102, 1, 'shl').signed === 52 && op(-102, 1, 'shl').overflow);
+  // the "three ways to divide by 4" table: floor and half-up columns
+  const rows = textBlocks('20_shift_and_scale.md')[1].split('\n').filter((l) => /^\s+-?\d+ \|/.test(l));
+  ok('divide-by-4 table has 10 rows', rows.length === 10, rows.length);
+  rows.forEach((l) => {
+    const [x, fl, , hu] = l.split('|').map((v) => parseFloat(v));
+    ok(`${x} >>> 2 = ${fl}, (x+2) >>> 2 = ${hu}`, op(x, 2, 'asr').value === fl && op(x, 2, 'asr-round').value === hu);
+  });
+  [[8, 24], [16, 64], [32, 160]].forEach(([n, m]) => ok(`${n}-bit barrel shifter = ${m} muxes`, C.barrelMuxes(n) === m));
+  for (let code = 0; code < 256; code++) for (let s = 0; s < 8; s++) {
+    if (C.barrel(code, s, 8, false).out !== C.shiftOp(code, s, 'lsr', 8).code || C.barrel(code, s, 8, true).out !== C.shiftOp(code, s, 'asr', 8).code) { ok(`barrel ${code} >> ${s}`, false); }
+  }
+  ok('barrel shifter agrees with >> and >>> for all 2048 cases', true);
+}
+// Ch 21 — the fixed-point MAC (Q3.4 x Q0.7 -> Q4.11 -> Q3.4)
+{
+  const m = C.fxmac(21, 64, 4, 7, 4, 1);
+  ok('Q3.4 x Q0.7 product is Q4.11', m.prodFmt === 'Q4.11' && m.prod === 1344 && m.shift === 7);
+  [[1, 1], [-1, 0], [3, 2], [-3, -1]].forEach(([xc, y]) => ok(`tie: golden(${xc * 64}) = ${y}`, C.fxmac(xc, 64, 4, 7, 4, 1).y === y));
+  ok('127 x 127 once -> 126', C.fxmac(127, 127, 4, 7, 4, 1).y === 126);
+  const s2 = C.fxmac(127, 127, 4, 7, 4, 2);
+  ok('127 x 127 twice -> acc 32258 saturates to 127', s2.acc === 32258 && s2.raw === 252 && s2.y === 127 && s2.sat);
+  ok('K = 256 needs 8 guard bits, a 24-bit accumulator', C.fxmac(1, 1, 4, 7, 4, 256).accBits === 24);
+  ok('trace: 49 x 127 = 6223', C.fxmac(49, 127, 4, 7, 4, 1).prod === 6223);
+}
+// Ch 22 — valid/ready throughput
+{
+  near('direct link, p = q = 1/2', C.directThroughput(0.5, 0.5), 1 / 3, 1e-12);
+  near('direct link, p = 0.8, q = 0.6 (check question)', C.directThroughput(0.8, 0.6), 0.52, 0.005);
+  const rows = textBlocks('22_streaming_interfaces.md').slice(-1)[0].split('\n').filter((l) => /\|.*\/cycle/.test(l));
+  const key = { 'a wire (direct)': ['wire', 0], 'skid buffer': ['skid', 0] };
+  ok('buffer table has 7 rows', rows.length === 7, rows.length);
+  rows.forEach((l) => {
+    const c = l.split('|').map((v) => v.trim());
+    const fm = /FIFO,\s+(\d+) deep/.exec(c[0]);
+    const [kind, depth] = fm ? ['fifo', +fm[1]] : key[c[0]];
+    const name = kind === 'fifo' ? 'fifo' + depth : kind;
+    ok(`${c[0]}: flip-flops and GE match the lab`, C.BUFCOST[name][0] === +c[3] && C.BUFCOST[name][1] === +c[4], c.join(' | '));
+    const long = C.handshakeSim(kind, depth, 0.5, 0.5, 100000, 1);
+    near(`${c[0]}: long-run throughput vs the chapter's 4,000-beat run`, long.throughput, parseFloat(c[2]), 0.012);
+    ok(`${c[0]}: every beat delivered once, in order`, long.bad === 0 && long.got === 100000);
+  });
+  near('a skid buffer settles at 0.400 in a long run', C.handshakeSim('skid', 0, 0.5, 0.5, 400000, 2).throughput, 0.4, 0.002);
+  ok('a skid buffer behaves exactly like a 2-deep FIFO', C.handshakeSim('skid', 0, 0.5, 0.5, 4000, 5).cycles === C.handshakeSim('fifo', 2, 0.5, 0.5, 4000, 5).cycles);
+  const xs = []; for (let s = 1; s <= 40; s++) xs.push(C.handshakeSim('wire', 0, 0.5, 0.5, 4000, s).throughput);
+  const mean = xs.reduce((a, b) => a + b) / xs.length, sd = Math.sqrt(xs.reduce((a, b) => a + (b - mean) ** 2, 0) / xs.length);
+  near('a 4,000-beat run is good to about +-0.004', sd, 0.004, 0.0015);
+  ok('deeper FIFOs never lose throughput', [2, 4, 8, 16, 32].map((d) => C.handshakeSim('fifo', d, 0.5, 0.5, 40000, 3).throughput).every((v, i, a) => !i || v >= a[i - 1]));
+}
+// Ch 25 — unrolling the dot product
+{
+  const rows = textBlocks('25_c_to_rtl_and_systemc.md')[0].split('\n').filter((l) => /wrong$/.test(l));
+  ok('unroll table has 6 rows', rows.length === 6, rows.length);
+  rows.forEach((l, i) => {
+    const c = l.split('|').map((v) => v.trim()), r = i < 5 ? C.UNROLL[i] : C.UNROLL_HAND;
+    ok(`${c[0]}: lab data match the chapter`, r.u === +c[1] && r.cyc === +c[2] && r.ge === +c[3] && r.ff === +c[4] && r.depth === +c[5] && c[7] === '0 wrong', c.join(' | '));
+    near(`${c[0]}: area x time`, C.unrollCost(r).areaTime, parseFloat(c[6]), 0.051);
+  });
+  const best = (ov) => C.UNROLL.reduce((b, r) => (C.unrollCost(r, ov).areaTime < C.unrollCost(b, ov).areaTime ? r : b)).u;
+  ok('area x time is lowest at UNROLL=4', best(false) === 4);
+  ok('overlapping the start cycle moves the best factor to 16', best(true) === 16);
+}
+
 console.log(`${pass}/${pass + fail} lab checks passed`);
 process.exit(fail ? 1 : 0);

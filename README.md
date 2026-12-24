@@ -10,7 +10,7 @@ website: https://divine-benevolence.github.io/hardware/
 <div class="hh-left">
 <div class="hh-kicker">A field guide · <b>edition of December 2026</b></div>
 <h1 class="hh-title">Hardware<br>Engi<span class="hl">n</span>eering</h1>
-<p class="hh-dek">You train and quantize models. Down the hall, people are turning them into silicon — and every meeting is full of words like <i>RTL</i>, <i>gate count</i>, <i>bit-exact</i>, <i>CoWoS</i> and <i>compiler mode</i>. This guide starts from a single switch and builds up to all of them, one idea at a time: first a picture of the whole process you can scroll through, then an eighteen-step pathway where nothing is used before it is explained, then a nineteen-chapter field guide for depth and revision.</p>
+<p class="hh-dek">You train and quantize models. Down the hall, people are turning them into silicon — and every meeting is full of words like <i>RTL</i>, <i>gate count</i>, <i>bit-exact</i>, <i>CoWoS</i> and <i>compiler mode</i>. This guide starts from a single switch and builds up to all of them, one idea at a time: first a picture of the whole process you can scroll through, then an eighteen-step pathway where nothing is used before it is explained, then a twenty-five-chapter field guide for depth and revision.</p>
 <div class="hh-cta">
 <a class="primary" href="big_picture.html">Start with the Big Picture →</a>
 <a href="pathway.html">See the pathway map</a>
@@ -19,7 +19,8 @@ website: https://divine-benevolence.github.io/hardware/
 </div>
 <div class="hh-stats">
 <div class="hh-stat"><b>{{ site.data.pathway.steps | size | minus: 1 }}</b><span>pathway steps</span></div>
-<div class="hh-stat"><b>19</b><span>chapters</span></div>
+{%- assign nch = 0 -%}{%- for item in site.navigation -%}{%- assign inum = item.n | plus: 0 -%}{%- if inum > 0 -%}{%- assign nch = nch | plus: 1 -%}{%- endif -%}{%- endfor %}
+<div class="hh-stat"><b>{{ nch }}</b><span>chapters</span></div>
 <div class="hh-stat"><b>{{ site.data.phrasebook.terms | size }}</b><span>phrasebook terms</span></div>
 <div class="hh-stat"><b>{{ site.data.labs | size }}</b><span>live labs</span></div>
 </div>
@@ -36,7 +37,7 @@ website: https://divine-benevolence.github.io/hardware/
 <div class="ways">
 <a class="way" href="big_picture.html"><span class="wk">1 · See</span><b>The Big Picture</b>Scroll once through the whole process: zoom from one PyTorch layer down to a single transistor, back out to a packaged ML chip, then through how it is specified, written, simulated, synthesized, manufactured and proven bit-exact. A picture that builds as you scroll.<span class="wgo">Scroll through it →</span></a>
 <a class="way" href="pathway.html"><span class="wk">2 · Learn</span><b>The Pathway</b>Eighteen steps from switches to co-design. Each idea is introduced once, highlighted where it is defined, and only after everything it depends on; each step lists what it builds on and what it adds. An interactive map shows how all {{ site.data.phrasebook.terms | size }} ideas connect.<span class="wgo">Step 1 · Switches →</span></a>
-<a class="way" href="01_the_room.html"><span class="wk">3 · Revise</span><b>The field guide</b>Nineteen reference chapters with simulated Verilog, measured gate counts and live labs. Each opens with the pathway steps it builds on, so you can always step back to the explanation.<span class="wgo">Chapter 1 — The Room →</span></a>
+<a class="way" href="01_the_room.html"><span class="wk">3 · Revise</span><b>The field guide</b>Twenty-five reference chapters with simulated Verilog, measured gate counts and live labs. Each opens with the pathway steps it builds on, so you can always step back to the explanation.<span class="wgo">Chapter 1 — The Room →</span></a>
 </div>
 </div>
 
@@ -50,7 +51,7 @@ website: https://divine-benevolence.github.io/hardware/
 <a class="c1" href="05_hand_hls_generators.html">compiler-generated RTL <span>05</span></a>
 <a class="c1" href="05_hand_hls_generators.html">manual design <span>05</span></a>
 <a class="c4" href="12_the_four_models.html">bit exactness <span>12</span></a>
-<a class="c2" href="14_simulators_and_emulators.html">SystemC <span>14</span></a>
+<a class="c2" href="25_c_to_rtl_and_systemc.html">SystemC <span>25</span></a>
 <a class="c2" href="14_simulators_and_emulators.html">Verilator <span>14</span></a>
 <a class="c2" href="14_simulators_and_emulators.html">emulator vs simulator <span>14</span></a>
 <a class="c3" href="07_gate_count_and_area.html">gate count <span>07</span></a>
@@ -74,15 +75,23 @@ website: https://divine-benevolence.github.io/hardware/
 <a class="c3" href="10_ppa_and_die_economics.html">PPA analysis <span>10</span></a>
 <a class="c6" href="17_compiler_modes.html">compiler vs non-compiler mode <span>17</span></a>
 <a class="c6" href="18_architecture_zoo.html">von Neumann, dataflow — and what else? <span>18</span></a>
+<a class="c4" href="20_shift_and_scale.html">shift &gt;&gt; and scale <span>20</span></a>
+<a class="c3" href="21_mac_unit.html">make a MAC unit <span>21</span></a>
+<a class="c4" href="21_mac_unit.html">fixed-point MAC <span>21</span></a>
+<a class="c1" href="22_streaming_interfaces.html">streaming interface · AXI4-Stream <span>22</span></a>
+<a class="c2" href="23_testbench_dut_vectors.html">testbench · DUT · test vector <span>23</span></a>
+<a class="c2" href="23_testbench_dut_vectors.html">Verilator lint and benches <span>23</span></a>
+<a class="c2" href="24_uvm_flow.html">UVM flow <span>24</span></a>
+<a class="c1" href="25_c_to_rtl_and_systemc.html">RTL straight from C, or by refinement? <span>25</span></a>
 </div>
 </div>
 
 <div class="hs">
 <div class="hs-head"><h2 id="three-ways-in">Three more ways in</h2><p>revise a chapter, decode a meeting, or learn with your hands</p></div>
 <div class="ways">
-<a class="way" href="01_the_room.html"><span class="wk">Read</span><b>The field guide: 19 chapters</b>Seven parts, from who sits in the design review to why dataflow chips exist, at reference depth. Every chapter opens with design-review dialogue you can decode by tapping the jargon, lists the pathway steps it builds on, and ends with check-yourself questions.<span class="wgo">Chapter 1 — The Room →</span></a>
+<a class="way" href="01_the_room.html"><span class="wk">Read</span><b>The field guide: {{ nch }} chapters</b>Eight parts, from who sits in the design review to why dataflow chips exist, ending with one block built and verified end to end: shifts, a fixed-point MAC, AXI4-Stream, testbenches, UVM, HLS and SystemC. Every chapter opens with design-review dialogue you can decode by tapping the jargon, lists the pathway steps it builds on, and ends with check-yourself questions.<span class="wgo">Chapter 1 — The Room →</span></a>
 <a class="way" href="phrasebook.html"><span class="wk">Decode</span><b>The Phrasebook</b>{{ site.data.phrasebook.terms | size }} terms as they sound in a meeting, what they mean, the nearest idea from the ML world, and the pathway step where each is first explained. Search it, filter it, or tap any dotted word.<span class="wgo">Open the phrasebook →</span></a>
-<a class="way" href="labs.html"><span class="wk">Play</span><b>The Bench</b>{{ site.data.labs | size }} live labs: flip bits, tick a clock, flip gates, pipeline a datapath, size a line buffer, cost a die on a wafer map, break bit-exactness on purpose, and watch uniform noise turn Gaussian.<span class="wgo">Open the bench →</span></a>
+<a class="way" href="labs.html"><span class="wk">Play</span><b>The Bench</b>{{ site.data.labs | size }} live labs: flip bits, tick a clock, flip gates, pipeline a datapath, size a line buffer, cost a die on a wafer map, break bit-exactness on purpose, watch uniform noise turn Gaussian, stall a stream and unroll a loop.<span class="wgo">Open the bench →</span></a>
 </div>
 </div>
 

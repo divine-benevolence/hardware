@@ -68,7 +68,7 @@ def main(argv):
     lines = [f"# {cfg['title']}", "", f"> {cfg['description']}", "",
              "A guide that translates chip-design practice for ML engineers who work with ASIC teams. It has two halves: "
              "the Pathway, a scroll-through Big Picture plus eighteen steps that introduce every idea exactly once and only "
-             "after its prerequisites (see _data/pathway.yml), and a nineteen-chapter field guide for depth and revision. "
+             "after its prerequisites (see _data/pathway.yml), and a twenty-five-chapter field guide for depth and revision. "
              "Pages have runnable code whose printed output is real (Icarus Verilog, Verilator, Yosys, Python), "
              "a references table, and check-yourself questions. Edition: " + cfg["edition"] + ".", "",
              "## The Pathway (read first, in order)", ""]
