@@ -17,7 +17,7 @@ related:
 
 ## Integers with a binary point
 
-A **fixed-point** number is an integer `q` plus an agreement that it means `q × 2⁻ⁿ`. In **Q m.n** notation, m bits sit before the binary point and n after (plus a sign bit in the most common convention). Q1.15 is a 16-bit signed number with 15 fraction bits: range [−2, 2), step 2⁻¹⁵ ≈ 3 × 10⁻⁵.
+A **fixed-point** number is an integer `q` plus an agreement that it means `q × 2⁻ⁿ`. In **Q m.n** notation, m bits sit before the binary point and n after (plus a sign bit in the most common convention). A 16-bit signed number with 15 fraction bits has range [−1, 1) and step 2⁻¹⁵ ≈ 3 × 10⁻⁵: that is Q0.15 here, and Q1.15 to the teams that count the sign bit in m, like the engineer above. Always ask which convention a spec uses.
 
 This is exactly what symmetric quantization with a power-of-two scale is — and general quantization with any scale `s` is the same idea with an arbitrary step. The hardware stores only the integer; **the binary point and the rules for crossing it are a contract** that the RTL and the C model must both obey.
 

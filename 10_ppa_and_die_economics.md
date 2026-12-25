@@ -13,7 +13,7 @@ related:
 
 > **The one-sentence version:** Every hardware choice is priced in power, performance and area; area turns into money non-linearly — doubling a die more than doubles the cost of each good chip — and for ML workloads power is dominated not by arithmetic but by moving data from DRAM.
 
-<div class="overheard"><span class="oh-k">Overheard in the design review</span><p class="oh-q">“Doubling the SRAM takes the die from 150 to 300 mm². That’s not 2× the cost — with <b data-t="yield">yield</b> it’s nearly 2.5× per good die, and we’re halfway to the <b data-t="reticle">reticle limit</b>. Run the <b data-t="ppa">PPA</b> on INT4 weights first: if it halves DRAM traffic, the <b data-t="tops-w">TOPS/W</b> story might be better than the extra SRAM.”</p><span class="oh-who">— a product architect</span></div>
+<div class="overheard"><span class="oh-k">Overheard in the design review</span><p class="oh-q">“Doubling the SRAM takes the die from 150 to 300 mm². That’s not 2× the cost — with <b data-t="yield">yield</b> it’s nearly 2.5× per good die, and we’re a third of the way to the <b data-t="reticle">reticle limit</b>. Run the <b data-t="ppa">PPA</b> on INT4 weights first: if it halves DRAM traffic, the <b data-t="tops-w">TOPS/W</b> story might be better than the extra SRAM.”</p><span class="oh-who">— a product architect</span></div>
 
 ## The three numbers
 
@@ -119,7 +119,7 @@ print(f"\nreticle limit: {RETICLE} mm^2 — no single die can be larger")
 reticle limit: 858 mm^2 — no single die can be larger
 ```
 
-Doubling the die from 150 to 300 mm² multiplies the cost of each good die by about 2.5×; tripling it, by about 4.4×. That is the arithmetic behind “the die would be 2× or 3×” in a review — and it is before packaging, test and the cost of the bigger board. It also explains two industry habits: **harvesting** (fusing off a broken core and selling the die as a smaller part, which raises effective yield) and **chiplets** (several small dies in one package instead of one big one, Chapter 16).
+Doubling the die from 150 to 300 mm² multiplies the cost of each good die by about 2.4×; tripling it, by about 4.4×. That is the arithmetic behind “the die would be 2× or 3×” in a review — and it is before packaging, test and the cost of the bigger board. It also explains two industry habits: **harvesting** (fusing off a broken core and selling the die as a smaller part, which raises effective yield) and **chiplets** (several small dies in one package instead of one big one, Chapter 16).
 
 <div class="lab" data-lab="diecost" id="lab-diecost"><noscript>Interactive die cost: die area, wafer price, defect density and yield model give dies per wafer, yield and cost per good die, with a wafer map of random defects.</noscript></div>
 
