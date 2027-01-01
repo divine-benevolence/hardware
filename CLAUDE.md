@@ -58,3 +58,11 @@ python3 tools/check_site.py                       # structure, links, figure/lab
   in every guide: change it everywhere at once.
 - `_includes/seo.html` writes the canonical address, preview card and citation tags. The preview picture is
   `assets/social.png` (1200 × 630, a screenshot of the home page): retake it after a redesign.
+
+## Languages
+
+- The chapters are written in English only. `assets/js/i18n.js` shows them in Chinese, block by block, from the generated dictionaries in
+  `i18n/zh/`. It is the same file in every guide: change it everywhere at once. Never edit a dictionary by hand.
+- After an edit the changed paragraph shows in English until the dictionaries are made again. How:
+  `scripts/guides-i18n/README.md` in `divine-benevolence.github.io`.
+- `translate="no"` on an element keeps it, and all inside it, in English.
